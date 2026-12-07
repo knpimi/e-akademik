@@ -4,6 +4,7 @@ import { StyleSheet } from "react-native";
 
 function RootStack() {
   const { token } = useSession();
+
   return (
     <Stack
       screenOptions={{
@@ -16,14 +17,18 @@ function RootStack() {
       }}
     >
       <Stack.Protected guard={!!token}>
-        <Stack.Screen name="home" />
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       </Stack.Protected>
 
       <Stack.Protected guard={!token}>
         <Stack.Screen
-          name="index"
-          options={{ headerShown: false, title: "e-akademik" }}
+          name="welcome"
+          options={{
+            headerShown: false,
+            title: "e-akademik",
+          }}
         />
+
         <Stack.Screen
           name="login"
           options={{

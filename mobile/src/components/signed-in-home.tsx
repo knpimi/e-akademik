@@ -6,7 +6,6 @@ export function SignedInHome() {
 
   return (
     <View style={styles.screen}>
-      <Text style={styles.title}>Logged in</Text>
       <Pressable
         style={({ pressed }) => [
           styles.button,
@@ -25,13 +24,7 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
-    backgroundColor: "#0F2744",
     gap: 24,
-  },
-  title: {
-    color: "#FFFFFF",
-    fontSize: 32,
-    fontWeight: "600",
   },
   button: {
     backgroundColor: "#208AEF",
