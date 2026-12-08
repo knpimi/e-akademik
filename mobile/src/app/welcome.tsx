@@ -1,5 +1,5 @@
 import { StartScreen } from "@/components/start-screen";
 
-export default function Index() {
+export default function Welcome() {
   return <StartScreen />;
 }
