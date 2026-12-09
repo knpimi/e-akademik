@@ -58,6 +58,7 @@ export function LoginForm() {
 
   return (
     <View style={styles.screen}>
+      <Text style={styles.label}>Email</Text>
       <TextInput
         value={email}
         onChangeText={(v) => {
@@ -67,11 +68,10 @@ export function LoginForm() {
         autoCapitalize="none"
         autoComplete="email"
         keyboardType="email-address"
-        placeholder="Email"
-        placeholderTextColor="#8aa0bb"
         style={styles.input}
       />
 
+      <Text style={styles.label}>Hasło</Text>
       <TextInput
         value={password}
         onChangeText={(v) => {
@@ -80,8 +80,6 @@ export function LoginForm() {
         }}
         autoComplete="current-password"
         secureTextEntry
-        placeholder="Password"
-        placeholderTextColor="#8aa0bb"
         style={styles.input}
       />
 
@@ -95,7 +93,7 @@ export function LoginForm() {
         ]}
       >
         <Text style={styles.buttonText}>
-          {pending ? "Logging in..." : "Log in"}
+          {pending ? "Logowanie..." : "Zaloguj się"}
         </Text>
       </Pressable>
 
@@ -108,22 +106,28 @@ export function LoginForm() {
 
 const styles = StyleSheet.create({
   screen: {
-    flex: 1,
-    backgroundColor: "#0F2744",
-    padding: 24,
     justifyContent: "center",
     gap: 12,
   },
+  label: {
+    color: "#6B7383",
+    fontSize: 14,
+    fontWeight: "500",
+  },
   input: {
-    backgroundColor: "#1a3a5e",
-    color: "white",
+    color: "black",
+    borderColor: "#6B7383",
+    borderWidth: 1,
     padding: 14,
     borderRadius: 10,
   },
+
   button: {
     backgroundColor: "#208AEF",
-    padding: 16,
+    paddingHorizontal: 16,
+    paddingVertical: 20,
     borderRadius: 12,
+    marginTop: 12,
   },
   buttonPressed: {
     backgroundColor: "#176FB8",
@@ -135,9 +139,10 @@ const styles = StyleSheet.create({
     color: "white",
     textAlign: "center",
     fontWeight: "600",
+    fontSize: 16,
   },
   error: {
-    color: "#ffb4b4",
+    color: "#E51E1E",
     textAlign: "center",
     minHeight: 20,
   },
