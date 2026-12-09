@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { z } from "zod/mini";
+import { hideToast, showToast } from "@/components/ui/toast";
 import { login } from "@/features/user/user-api";
 import { loginSchema } from "../user-schema";
 import { useSession } from "../use-session";
@@ -15,26 +16,16 @@ export function useLoginForm() {
   const { signIn } = useSession();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [fieldsErrors, setFieldsErrors] = useState<{
-    email?: string;
-    password?: string;
-  }>({});
-  const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
-
-  const clearErrors = () => {
-    setFieldsErrors({});
-    setError("");
-  };
 
   const onChangeEmail = (value: string) => {
     setEmail(value);
-    clearErrors();
+    hideToast();
   };
 
   const onChangePassword = (value: string) => {
     setPassword(value);
-    clearErrors();
+    hideToast();
   };
 
   const onLogin = async () => {
@@ -42,24 +33,23 @@ export function useLoginForm() {
     const parsed = loginSchema.safeParse({ email, password });
     if (!parsed.success) {
       const flat = z.flattenError(parsed.error);
-      setFieldsErrors({
-        email: flat.fieldErrors.email?.[0],
-        password: flat.fieldErrors.password?.[0],
-      });
+      const message =
+        flat.fieldErrors.email?.[0] ?? flat.fieldErrors.password?.[0];
+      if (message) showToast(message);
       return;
     }
 
     setPending(true);
-    clearErrors();
+    hideToast();
     try {
       const result = await login(parsed.data.email, parsed.data.password);
       if (!result.ok) {
-        setError(messages[result.reason]);
+        showToast(messages[result.reason]);
         return;
       }
       await signIn(result.token);
     } catch {
-      setError(messages.other);
+      showToast(messages.other);
     } finally {
       setPending(false);
     }
@@ -69,7 +59,6 @@ export function useLoginForm() {
     email,
     password,
     pending,
-    message: fieldsErrors.email ?? fieldsErrors.password ?? error,
     onChangeEmail,
     onChangePassword,
     onLogin,

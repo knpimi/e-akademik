@@ -2,15 +2,8 @@ import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useLoginForm } from "../hooks/use-login-form";
 
 export function LoginForm() {
-  const {
-    email,
-    password,
-    pending,
-    message,
-    onChangeEmail,
-    onChangePassword,
-    onLogin,
-  } = useLoginForm();
+  const { email, password, pending, onChangeEmail, onChangePassword, onLogin } =
+    useLoginForm();
 
   return (
     <View style={styles.screen}>
@@ -18,6 +11,7 @@ export function LoginForm() {
       <TextInput
         value={email}
         onChangeText={onChangeEmail}
+        accessibilityLabel="Email"
         autoCapitalize="none"
         autoComplete="email"
         keyboardType="email-address"
@@ -27,6 +21,7 @@ export function LoginForm() {
       <Text style={styles.label}>Hasło</Text>
       <TextInput
         value={password}
+        accessibilityLabel="Hasło"
         onChangeText={onChangePassword}
         autoComplete="current-password"
         secureTextEntry
@@ -46,10 +41,6 @@ export function LoginForm() {
           {pending ? "Logowanie..." : "Zaloguj się"}
         </Text>
       </Pressable>
-
-      <Text style={styles.error} accessibilityRole="alert">
-        {message}
-      </Text>
     </View>
   );
 }
@@ -90,10 +81,5 @@ const styles = StyleSheet.create({
     textAlign: "center",
     fontWeight: "600",
     fontSize: 16,
-  },
-  error: {
-    color: "#E51E1E",
-    textAlign: "center",
-    minHeight: 20,
   },
 });

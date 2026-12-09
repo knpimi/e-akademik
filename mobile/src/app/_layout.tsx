@@ -1,6 +1,7 @@
+import { ToastHost } from "@/components/ui/toast";
 import { useSession } from "@/features/user/use-session";
 import { Stack } from "expo-router";
-import { StyleSheet } from "react-native";
+import { StyleSheet, View } from "react-native";
 
 function RootStack() {
   const { token } = useSession();
@@ -33,10 +34,18 @@ function RootStack() {
 }
 
 export default function RootLayout() {
-  return <RootStack />;
+  return (
+    <View style={styles.root}>
+      <RootStack />
+      <ToastHost />
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+  },
   text: {
     color: "#FFFFFF",
     fontSize: 20,
