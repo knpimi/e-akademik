@@ -2,6 +2,7 @@ import { ToastHost } from "@/components/ui/toast";
 import { useSession } from "@/features/user/use-session";
 import { Stack } from "expo-router";
 import { StyleSheet, View } from "react-native";
+import { KeyboardProvider } from "react-native-keyboard-controller";
 
 function RootStack() {
   const { token } = useSession();
@@ -35,10 +36,12 @@ function RootStack() {
 
 export default function RootLayout() {
   return (
-    <View style={styles.root}>
-      <RootStack />
-      <ToastHost />
-    </View>
+    <KeyboardProvider>
+      <View style={styles.root}>
+        <RootStack />
+        <ToastHost />
+      </View>
+    </KeyboardProvider>
   );
 }
 

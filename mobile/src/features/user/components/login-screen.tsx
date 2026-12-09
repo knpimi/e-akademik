@@ -1,9 +1,5 @@
-import {
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  StyleSheet,
-} from "react-native";
+import { Platform, StyleSheet, View } from "react-native";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import Sheet from "@/components/ui/sheet";
 import { LoginForm } from "./login-form";
 import BackgroundImage from "./background-image";
@@ -12,27 +8,27 @@ import Footer from "./footer";
 import { useKeyboardVisible } from "@/features/user/hooks/use-keyboard-visible";
 
 export default function LoginScreen() {
-  const keyboardVisible = useKeyboardVisible();
+  const { visible: keyboardVisible, height: keyboardHeight } =
+    useKeyboardVisible();
 
   return (
-    <KeyboardAvoidingView
+    <KeyboardAwareScrollView
       style={styles.screen}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      contentContainerStyle={styles.content}
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
+      bottomOffset={16}
+      mode="layout"
+      enabled={Platform.OS !== "ios"}
     >
-      <ScrollView
-        contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
-        bounces={false}
-      >
-        <BackgroundImage compact={keyboardVisible} />
-        <Sheet keyboardVisible={keyboardVisible}>
-          <AuthHeader />
-          <LoginForm />
-          <Footer />
-        </Sheet>
-      </ScrollView>
-    </KeyboardAvoidingView>
+      <BackgroundImage compact={keyboardVisible} />
+      <Sheet keyboardVisible={keyboardVisible}>
+        <AuthHeader />
+        <LoginForm />
+        <Footer />
+      </Sheet>
+      {Platform.OS === "ios" ? <View style={{ height: keyboardHeight }} /> : null}
+    </KeyboardAwareScrollView>
   );
 }
 

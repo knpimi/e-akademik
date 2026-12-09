@@ -3,17 +3,19 @@ import { Keyboard, LayoutAnimation, Platform } from "react-native";
 import type { KeyboardEvent } from "react-native";
 
 function animateToKeyboard(event: KeyboardEvent) {
+  const duration = Platform.OS === "ios" ? 400 : event.duration || 250;
+  const type =
+    Platform.OS === "ios"
+      ? LayoutAnimation.Types.easeInEaseOut
+      : LayoutAnimation.Types.keyboard;
+
   LayoutAnimation.configureNext(
-    LayoutAnimation.create(
-      event.duration || 250,
-      LayoutAnimation.Types.keyboard,
-      LayoutAnimation.Properties.opacity,
-    ),
+    LayoutAnimation.create(duration, type, LayoutAnimation.Properties.opacity),
   );
 }
 
 export function useKeyboardVisible() {
-  const [visible, setVisible] = useState(false);
+  const [height, setHeight] = useState(0);
 
   useEffect(() => {
     const showEvent =
@@ -23,11 +25,11 @@ export function useKeyboardVisible() {
 
     const show = Keyboard.addListener(showEvent, (event) => {
       animateToKeyboard(event);
-      setVisible(true);
+      setHeight(event.endCoordinates.height);
     });
     const hide = Keyboard.addListener(hideEvent, (event) => {
       animateToKeyboard(event);
-      setVisible(false);
+      setHeight(0);
     });
 
     return () => {
@@ -36,5 +38,5 @@ export function useKeyboardVisible() {
     };
   }, []);
 
-  return visible;
+  return { visible: height > 0, height };
 }
