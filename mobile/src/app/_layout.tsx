@@ -22,20 +22,9 @@ function RootStack() {
 
       <Stack.Protected guard={!token}>
         <Stack.Screen
-          name="welcome"
-          options={{
-            headerShown: false,
-            title: "e-akademik",
-          }}
-        />
-
-        <Stack.Screen
           name="login"
           options={{
-            title: "Log in",
-            headerTransparent: true,
-            headerStyle: { backgroundColor: "transparent" },
-            headerBackButtonDisplayMode: "minimal",
+            headerShown: false,
           }}
         />
       </Stack.Protected>
