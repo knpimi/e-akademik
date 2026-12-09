@@ -6,10 +6,10 @@ import { z } from "zod/mini";
 import { useSession } from "../use-session";
 
 const messages = {
-  bad_credentials: "Wrong email or password",
-  network: "Cannot reach the server",
-  no_token: "Could not log in",
-  other: "Could not log in",
+  bad_credentials: "Zły email lub hasło",
+  network: "Nie można połączyć się z serwerem",
+  no_token: "Nie można zalogować się",
+  other: "Nie można zalogować się",
 } as const;
 
 export function LoginForm() {
