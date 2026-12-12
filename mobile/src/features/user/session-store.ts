@@ -4,13 +4,14 @@ import { clearToken, getTokenSync, saveToken } from "./user-session";
 
 function readStoredToken(): string | null {
   const stored = getTokenSync();
+  if (!stored) return null;
 
-  if ((stored && isJwtExpired(stored)) || getUserIdFromJwt(stored) === null) {
+  if (isJwtExpired(stored) || getUserIdFromJwt(stored) === null) {
     void clearToken();
     return null;
-  } else {
-    return stored;
   }
+
+  return stored;
 }
 
 type SessionState = {
