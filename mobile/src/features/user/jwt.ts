@@ -24,3 +24,14 @@ export function isJwtExpired(token: string, nowMs = Date.now()) {
   const expMs = jwtExpiryMs(token);
   return expMs === null || expMs <= nowMs;
 }
+
+export function getUserIdFromJwt(token: string | null): string | null {
+  try {
+    if (token === null) return null;
+    const userId = decodeJwtPayload(token).userId;
+    if (typeof userId !== "string") return null;
+    return userId;
+  } catch {
+    return null;
+  }
+}
