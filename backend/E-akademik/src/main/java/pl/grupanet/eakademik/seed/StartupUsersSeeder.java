@@ -1,10 +1,12 @@
 package pl.grupanet.eakademik.seed;
 
-import org.commons.*;
+import org.commons.DormitoryId;
+import org.commons.Name;
+import org.commons.RoomNumber;
+import org.springframework.boot.CommandLineRunner;
 import pl.grupanet.eakademik.authentication.Email;
 import pl.grupanet.eakademik.authentication.Password;
-
-import org.springframework.boot.CommandLineRunner;
+import pl.grupanet.eakademik.authentication.UserAlreadyExistsException;
 import pl.grupanet.eakademik.dormitory.spec.pk.UniversityNames;
 import pl.grupanet.eakademik.register.UserRegistrationService;
 
@@ -16,57 +18,62 @@ public class StartupUsersSeeder implements CommandLineRunner {
     }
 
     @Override
-    public void run(String... args) throws Exception {
+    public void run(String... args) {
         DormitoryId bartek = new DormitoryId(UniversityNames.POLITECHNIKA_KRAKOWSKA, new Name("Ds-3 Bartek"));
 
-        //staff
-        userRegistrationService.registerStaff(
+        // staff
+        registerIfNotExists(() -> userRegistrationService.registerStaff(
                 new Email("staff1@e-akademik.pl"),
                 new Password("staff12345"),
                 new Name("Jan"),
                 new Name("Kowalski"),
-                bartek);
+                bartek));
 
-        userRegistrationService.registerStaff(
+        registerIfNotExists(() -> userRegistrationService.registerStaff(
                 new Email("staff2@e-akademik.pl"),
                 new Password("staff12345"),
                 new Name("Marek"),
                 new Name("Lewandowski"),
-                bartek);
+                bartek));
 
-        userRegistrationService.registerStaff(
+        registerIfNotExists(() -> userRegistrationService.registerStaff(
                 new Email("staff3@e-akademik.pl"),
                 new Password("staff12345"),
                 new Name("Barbara"),
                 new Name("Wójcik"),
-                bartek);
+                bartek));
 
-        //resident
-        userRegistrationService.registerResident(
+        // resident
+        registerIfNotExists(() -> userRegistrationService.registerResident(
                 new Email("resident1@e-akademik.pl"),
                 new Password("resident123"),
                 new Name("Anna"),
                 new Name("Nowak"),
                 bartek,
-                new RoomNumber("101")
-        );
+                new RoomNumber("101")));
 
-        userRegistrationService.registerResident(
+        registerIfNotExists(() -> userRegistrationService.registerResident(
                 new Email("resident2@e-akademik.pl"),
                 new Password("resident123"),
                 new Name("Tomasz"),
                 new Name("Zieliński"),
                 bartek,
-                new RoomNumber("201")
-        );
+                new RoomNumber("201")));
 
-        userRegistrationService.registerResident(
+        registerIfNotExists(() -> userRegistrationService.registerResident(
                 new Email("resident3@e-akademik.pl"),
                 new Password("resident123"),
                 new Name("Julia"),
                 new Name("Kamińska"),
                 bartek,
-                new RoomNumber("301")
-        );
+                new RoomNumber("301")));
+    }
+
+    private void registerIfNotExists(Runnable registration) {
+        try {
+            registration.run();
+        } catch (UserAlreadyExistsException ignored) {
+            // Already seeded in a previous startup
+        }
     }
 }
