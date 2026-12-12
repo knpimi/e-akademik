@@ -1,6 +1,7 @@
 import { useSession } from "@/features/user/use-session";
 import { Stack } from "expo-router";
 import { StyleSheet } from "react-native";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 function RootStack() {
   const { token } = useSession();
@@ -43,8 +44,14 @@ function RootStack() {
   );
 }
 
+const queryClient = new QueryClient();
+
 export default function RootLayout() {
-  return <RootStack />;
+  return (
+    <QueryClientProvider client={queryClient}>
+      <RootStack />
+    </QueryClientProvider>
+  );
 }
 
 const styles = StyleSheet.create({
