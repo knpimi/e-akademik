@@ -1,6 +1,6 @@
 import { apiFetch } from "@/lib/api";
 
-type Resident = {
+export type Resident = {
   id: string;
   name: string;
   surname: string;
