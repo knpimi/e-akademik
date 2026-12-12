@@ -1,15 +1,16 @@
 import { create } from "zustand";
-import { isJwtExpired, jwtExpiryMs } from "./jwt";
+import { getUserIdFromJwt, isJwtExpired, jwtExpiryMs } from "./jwt";
 import { clearToken, getTokenSync, saveToken } from "./user-session";
 
 function readStoredToken(): string | null {
   const stored = getTokenSync();
 
-  if (stored && isJwtExpired(stored)) {
+  if ((stored && isJwtExpired(stored)) || getUserIdFromJwt(stored) === null) {
     void clearToken();
     return null;
+  } else {
+    return stored;
   }
-  return stored;
 }
 
 type SessionState = {
