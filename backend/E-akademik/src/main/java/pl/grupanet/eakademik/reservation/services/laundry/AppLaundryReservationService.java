@@ -21,16 +21,19 @@ import pl.grupanet.eakademik.reservation.services.dto.ReservationDTO;
 import pl.grupanet.eakademik.user.UserProfileRepository;
 import pl.grupanet.eakademik.user.dto.ResidentDto;
 import pl.grupanet.eakademik.user.dto.StaffDto;
+import pl.grupanet.eakademik.user.dto.ResidentIdDto;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 
 class AppLaundryReservationService implements LaundryReservationService {
 
     private record UserData(DormitoryId dormitoryId, boolean isStaff) {
+    }
+
+    private record ResolvedSlot(TermSnapshot representative, List<ResidentId> ownerIds) {
     }
 
     private final UserProfileRepository userProfileRepository;
@@ -130,38 +133,78 @@ class AppLaundryReservationService implements LaundryReservationService {
                                                   @NonNull List<SlotNumber> slotNumbers,
                                                   @NonNull List<ReservationStatus> statuses,
                                                   @NonNull LocalDate reservationDate) {
+         if (statuses.isEmpty() || slotNumbers.isEmpty()) {
+             return  List.of();
+         }
+
         DormitoryId dormitoryId = userData.dormitoryId();
+        List<ReservationStatus> dbStatuses = statuses.contains(ReservationStatus.OPEN)
+                ? List.of(ReservationStatus.RESERVED, ReservationStatus.ACCEPTED)
+                : statuses;
         List<TermSnapshot> termSnapshots = laundryReservationRepository.findAllTermsForSlotAndDate(
                 dormitoryId,
                 slotNumbers,
-                statuses,
+                dbStatuses,
                 List.of(reservationDate)
         );
 
-        Map<ReservationId, TermSnapshot> termSnapshotMap = termSnapshots.stream()
-                .collect(Collectors.toMap(TermSnapshot::id, Function.identity(), (first, second) -> first));
+        Map<ReservationId, List<TermSnapshot>> termSnapshotsById = termSnapshots.stream()
+                .collect(Collectors.groupingBy(TermSnapshot::id));
 
-        List<TermSnapshot> visibleSnapshots = new ArrayList<>();
+        List<ResolvedSlot> resolvedSlots = new ArrayList<>();
         for (SlotNumber slotId : slotNumbers) {
             ReservationId expectedId = new ReservationId(dormitoryId, roomNumber, slotId);
-            TermSnapshot termSnapshot = termSnapshotMap.getOrDefault(
-                    expectedId,
-                    TermSnapshot.createOpenTerm(expectedId, reservationDate)
-            );
+            List<TermSnapshot> slotSnapshots = termSnapshotsById.get(expectedId);
 
-            if (statuses.contains(termSnapshot.status()) && isVisibleForUser(termSnapshot, finderUUID, userData.isStaff())) {
-                visibleSnapshots.add(termSnapshot);
+            // 1. Brak wpisów w bazie -> slot jest OPEN
+            if (slotSnapshots == null || slotSnapshots.isEmpty()) {
+                if (statuses.contains(ReservationStatus.OPEN)) {
+                    resolvedSlots.add(new ResolvedSlot(
+                            TermSnapshot.createOpenTerm(expectedId, reservationDate),
+                            List.of()
+                    ));
+                }
+                continue;
+            }
+
+            // 2. Jeśli slot ma już zaakceptowaną rezerwację -> wygrywa ACCEPTED (1 właściciel)
+            Optional<TermSnapshot> accepted = slotSnapshots.stream()
+                    .filter(s -> s.status() == ReservationStatus.ACCEPTED)
+                    .findFirst();
+            if (accepted.isPresent()) {
+                TermSnapshot acceptedSnapshot = accepted.get();
+                if (statuses.contains(ReservationStatus.ACCEPTED)
+                        && isVisibleForUser(acceptedSnapshot, finderUUID, userData.isStaff())) {
+                    List<ResidentId> owners = acceptedSnapshot.ownerId() != null
+                            ? List.of(acceptedSnapshot.ownerId())
+                            : List.of();
+                    resolvedSlots.add(new ResolvedSlot(acceptedSnapshot, owners));
+                }
+                continue;
+            }
+
+            // 3. W przeciwnym razie mamy 1 lub więcej rezerwacji RESERVED -> łączymy widocznych w 1 slot
+            List<TermSnapshot> visibleForSlot = slotSnapshots.stream()
+                    .filter(s -> statuses.contains(s.status()) && isVisibleForUser(s, finderUUID,
+                            userData.isStaff()))
+                    .toList();
+            if (!visibleForSlot.isEmpty()) {
+                List<ResidentId> owners = visibleForSlot.stream()
+                        .map(TermSnapshot::ownerId)
+                        .filter(Objects::nonNull)
+                        .distinct()
+                        .toList();
+                resolvedSlots.add(new ResolvedSlot(visibleForSlot.getFirst(), owners));
             }
         }
 
-        List<ResidentId> residentIds = visibleSnapshots.stream()
-                .map(TermSnapshot::ownerId)
-                .filter(Objects::nonNull)
+        List<ResidentId> residentIds = resolvedSlots.stream()
+                .flatMap(slot -> slot.ownerIds().stream())
                 .distinct()
                 .toList();
 
-        List<StaffId> staffIds = visibleSnapshots.stream()
-                .map(TermSnapshot::acceptedById)
+        List<StaffId> staffIds = resolvedSlots.stream()
+                .map(slot -> slot.representative().acceptedById())
                 .filter(Objects::nonNull)
                 .distinct()
                 .toList();
@@ -174,12 +217,14 @@ class AppLaundryReservationService implements LaundryReservationService {
                 ? Map.of()
                 : userProfileRepository.findByStaffIds(staffIds);
 
-        return visibleSnapshots.stream()
-                .map(snapshot -> toDto(
-                        snapshot,
-                        slotsCalculator.calculateSlotHoursById(snapshot.id().slotNumber()),
-                        snapshot.ownerId() != null ? residentsById.get(snapshot.ownerId()) : null,
-                        snapshot.acceptedById() != null ? staffById.get(snapshot.acceptedById()) : null
+        return resolvedSlots.stream()
+                .map(slot -> toDto(
+                        slot.representative(),
+                        slotsCalculator.calculateSlotHoursById(slot.representative().id().slotNumber()),
+                        slot.ownerIds().stream().map(residentsById::get).toList(),
+                        slot.representative().acceptedById() != null
+                                ? staffById.get(slot.representative().acceptedById())
+                                : null
                 ))
                 .toList();
     }
@@ -214,7 +259,7 @@ class AppLaundryReservationService implements LaundryReservationService {
                 reservationDate.toLocalDate()
         );
 
-        return toDto(termSnapshot, context.timeSlot(), context.residentDto(), null);
+        return toDto(termSnapshot, context.timeSlot(), List.of(context.residentDto()), null);
     }
 
     @Override
@@ -232,7 +277,7 @@ class AppLaundryReservationService implements LaundryReservationService {
                 reservationDate.toLocalDate()
         );
 
-        return toDto(termSnapshot, context.timeSlot(), context.residentDto(), staffDto);
+        return toDto(termSnapshot, context.timeSlot(), List.of(context.residentDto()), staffDto);
     }
 
     @Override
@@ -250,7 +295,7 @@ class AppLaundryReservationService implements LaundryReservationService {
                 reservationDate.toLocalDate()
         );
 
-        return toDto(termSnapshot, context.timeSlot(), context.residentDto(), staffDto);
+        return toDto(termSnapshot, context.timeSlot(), List.of(context.residentDto()), staffDto);
     }
 
     @Override
@@ -266,20 +311,24 @@ class AppLaundryReservationService implements LaundryReservationService {
                 reservationDate.toLocalDate()
         );
 
-        return toDto(termSnapshot, context.timeSlot(), context.residentDto(), null);
+        return toDto(termSnapshot, context.timeSlot(), List.of(context.residentDto()), null);
     }
 
     private ReservationDTO toDto(@NonNull TermSnapshot termSnapshot,
                                  @NonNull TimeSlot timeSlot,
-                                 ResidentDto residentDto,
+                                 @NonNull List<ResidentDto> residentDtos,
                                  StaffDto approvedBy) {
         ReservationId reservationId = termSnapshot.id();
+        List<ResidentIdDto> reservedBy = residentDtos.stream()
+                .filter(Objects::nonNull)
+                .map(ResidentDto::toCommonDto)
+                .toList();
         return new ReservationDTO(
                 reservationId.roomNumber().toString(),
                 timeSlot,
                 reservationId.slotNumber().getNumberAsInt(),
                 termSnapshot.status(),
-                residentDto != null ? residentDto.toCommonDto() : null,
+                reservedBy,
                 approvedBy != null ? approvedBy.toCommonDto() : null
         );
     }
