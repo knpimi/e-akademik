@@ -1,7 +1,6 @@
 import { ToastHost } from "@/components/ui/toast";
 import { useSession } from "@/features/user/use-session";
 import { Stack } from "expo-router";
-import { StyleSheet } from "react-native";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StyleSheet, View } from "react-native";
 import { KeyboardProvider } from "react-native-keyboard-controller";
