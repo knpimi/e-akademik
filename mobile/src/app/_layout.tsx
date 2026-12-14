@@ -1,6 +1,7 @@
 import { ToastHost } from "@/components/ui/toast";
 import { useSession } from "@/features/user/use-session";
 import { Stack } from "expo-router";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StyleSheet, View } from "react-native";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 
@@ -34,14 +35,18 @@ function RootStack() {
   );
 }
 
+const queryClient = new QueryClient();
+
 export default function RootLayout() {
   return (
-    <KeyboardProvider>
-      <View style={styles.root}>
-        <RootStack />
-        <ToastHost />
-      </View>
-    </KeyboardProvider>
+    <QueryClientProvider client={queryClient}>
+      <KeyboardProvider>
+        <View style={styles.root}>
+          <RootStack />
+          <ToastHost />
+        </View>
+      </KeyboardProvider>
+    </QueryClientProvider>
   );
 }
 

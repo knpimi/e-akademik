@@ -1,9 +1,5 @@
-import { View, Text } from "react-native";
+import ProfileScreenWrapper from "@/features/user/components/profile/profile-screen-wrapper";
 
 export default function Profile() {
-  return (
-    <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
-      <Text>Profile</Text>
-    </View>
-  );
+  return <ProfileScreenWrapper />;
 }
