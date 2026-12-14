@@ -1,87 +1,30 @@
-import { useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
-import { login } from "@/features/user/user-api";
-import { loginSchema } from "../user-schema";
-import { z } from "zod/mini";
-import { useSession } from "../use-session";
-
-const messages = {
-  bad_credentials: "Wrong email or password",
-  network: "Cannot reach the server",
-  no_token: "Could not log in",
-  other: "Could not log in",
-} as const;
+import { useLoginForm } from "../hooks/use-login-form";
 
 export function LoginForm() {
-  const { signIn } = useSession();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [fieldsErrors, setFieldsErrors] = useState<{
-    email?: string;
-    password?: string;
-  }>({});
-  const [error, setError] = useState("");
-  const [pending, setPending] = useState(false);
-
-  const clearErrors = () => {
-    setFieldsErrors({});
-    setError("");
-  };
-
-  const onLogin = async () => {
-    if (pending) return;
-    const parsed = loginSchema.safeParse({ email, password });
-    if (!parsed.success) {
-      const flat = z.flattenError(parsed.error);
-      setFieldsErrors({
-        email: flat.fieldErrors.email?.[0],
-        password: flat.fieldErrors.password?.[0],
-      });
-      return;
-    }
-
-    setPending(true);
-    clearErrors();
-    try {
-      const result = await login(parsed.data.email, parsed.data.password);
-      if (!result.ok) {
-        setError(messages[result.reason]);
-        return;
-      }
-      await signIn(result.token);
-    } catch {
-      setError(messages.other);
-    } finally {
-      setPending(false);
-    }
-  };
+  const { email, password, pending, onChangeEmail, onChangePassword, onLogin } =
+    useLoginForm();
 
   return (
     <View style={styles.screen}>
+      <Text style={styles.label}>Email</Text>
       <TextInput
         value={email}
-        onChangeText={(v) => {
-          setEmail(v);
-          clearErrors();
-        }}
+        onChangeText={onChangeEmail}
+        accessibilityLabel="Email"
         autoCapitalize="none"
         autoComplete="email"
         keyboardType="email-address"
-        placeholder="Email"
-        placeholderTextColor="#8aa0bb"
         style={styles.input}
       />
 
+      <Text style={styles.label}>Hasło</Text>
       <TextInput
         value={password}
-        onChangeText={(v) => {
-          setPassword(v);
-          clearErrors();
-        }}
+        accessibilityLabel="Hasło"
+        onChangeText={onChangePassword}
         autoComplete="current-password"
         secureTextEntry
-        placeholder="Password"
-        placeholderTextColor="#8aa0bb"
         style={styles.input}
       />
 
@@ -95,35 +38,37 @@ export function LoginForm() {
         ]}
       >
         <Text style={styles.buttonText}>
-          {pending ? "Logging in..." : "Log in"}
+          {pending ? "Logowanie..." : "Zaloguj się"}
         </Text>
       </Pressable>
-
-      <Text style={styles.error} accessibilityRole="alert">
-        {fieldsErrors.email ?? fieldsErrors.password ?? error}
-      </Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   screen: {
-    flex: 1,
-    backgroundColor: "#0F2744",
-    padding: 24,
     justifyContent: "center",
     gap: 12,
   },
+  label: {
+    color: "#6B7383",
+    fontSize: 14,
+    fontWeight: "500",
+  },
   input: {
-    backgroundColor: "#1a3a5e",
-    color: "white",
+    color: "black",
+    borderColor: "#6B7383",
+    borderWidth: 1,
     padding: 14,
     borderRadius: 10,
   },
+
   button: {
     backgroundColor: "#208AEF",
-    padding: 16,
+    paddingHorizontal: 16,
+    paddingVertical: 20,
     borderRadius: 12,
+    marginTop: 12,
   },
   buttonPressed: {
     backgroundColor: "#176FB8",
@@ -135,10 +80,6 @@ const styles = StyleSheet.create({
     color: "white",
     textAlign: "center",
     fontWeight: "600",
-  },
-  error: {
-    color: "#ffb4b4",
-    textAlign: "center",
-    minHeight: 20,
+    fontSize: 16,
   },
 });

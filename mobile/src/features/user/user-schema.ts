@@ -5,8 +5,8 @@ export const loginSchema = z.object({
     .string()
     .check(
       z.trim(),
-      z.minLength(1, "Enter your email"),
-      z.regex(/^[^@\s]+@[^@\s]+\.[^@\s]+$/, "Enter a valid email"),
+      z.minLength(1, "Wprowadź email"),
+      z.regex(/^[^@\s]+@[^@\s]+\.[^@\s]+$/, "Wprowadź poprawny email"),
     ),
-  password: z.string().check(z.minLength(1, "Enter your password")),
+  password: z.string().check(z.minLength(1, "Wprowadź hasło")),
 });

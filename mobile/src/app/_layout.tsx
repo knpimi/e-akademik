@@ -1,6 +1,8 @@
+import { ToastHost } from "@/components/ui/toast";
 import { useSession } from "@/features/user/use-session";
 import { Stack } from "expo-router";
-import { StyleSheet } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { KeyboardProvider } from "react-native-keyboard-controller";
 
 function RootStack() {
   const { token } = useSession();
@@ -22,20 +24,9 @@ function RootStack() {
 
       <Stack.Protected guard={!token}>
         <Stack.Screen
-          name="welcome"
-          options={{
-            headerShown: false,
-            title: "e-akademik",
-          }}
-        />
-
-        <Stack.Screen
           name="login"
           options={{
-            title: "Log in",
-            headerTransparent: true,
-            headerStyle: { backgroundColor: "transparent" },
-            headerBackButtonDisplayMode: "minimal",
+            headerShown: false,
           }}
         />
       </Stack.Protected>
@@ -44,10 +35,20 @@ function RootStack() {
 }
 
 export default function RootLayout() {
-  return <RootStack />;
+  return (
+    <KeyboardProvider>
+      <View style={styles.root}>
+        <RootStack />
+        <ToastHost />
+      </View>
+    </KeyboardProvider>
+  );
 }
 
 const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+  },
   text: {
     color: "#FFFFFF",
     fontSize: 20,

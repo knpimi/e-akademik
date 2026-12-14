@@ -1,5 +1,5 @@
-import { LoginForm } from "@/features/user/components/login-form";
+import LoginScreen from "@/features/user/components/login-screen";
 
 export default function Login() {
-  return <LoginForm />;
+  return <LoginScreen />;
 }
