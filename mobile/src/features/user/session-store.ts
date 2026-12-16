@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { queryClient } from "../../lib/query-client-provider";
 import { getUserIdFromJwt, isJwtExpired, jwtExpiryMs } from "./jwt";
 import { clearToken, getTokenSync, saveToken } from "./user-session";
 
@@ -43,6 +44,7 @@ export const useSessionStore = create<SessionState>((set) => ({
   },
   clearLocal: async () => {
     armExpiry(null);
+    queryClient.clear();
     await clearToken();
     set({ token: null });
   },

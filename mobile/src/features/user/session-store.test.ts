@@ -1,11 +1,16 @@
 const mockGetTokenSync = jest.fn();
 const mockSaveToken = jest.fn();
 const mockClearToken = jest.fn();
+const mockQueryClear = jest.fn();
 
 jest.mock("./user-session", () => ({
   getTokenSync: mockGetTokenSync,
   saveToken: mockSaveToken,
   clearToken: mockClearToken,
+}));
+
+jest.mock("../../lib/query-client-provider", () => ({
+  queryClient: { clear: () => mockQueryClear() },
 }));
 
 const NOW = new Date("2026-01-01T12:00:00Z");
@@ -38,6 +43,7 @@ beforeEach(() => {
   mockGetTokenSync.mockReset().mockReturnValue(null);
   mockSaveToken.mockReset().mockResolvedValue(undefined);
   mockClearToken.mockReset().mockResolvedValue(undefined);
+  mockQueryClear.mockReset();
 });
 
 afterEach(() => {
@@ -122,6 +128,7 @@ describe("session store", () => {
 
     await store.getState().clearLocal();
     expect(mockClearToken).toHaveBeenCalledTimes(1);
+    expect(mockQueryClear).toHaveBeenCalledTimes(1);
 
     await jest.advanceTimersByTimeAsync(5000);
     expect(mockClearToken).toHaveBeenCalledTimes(1);
