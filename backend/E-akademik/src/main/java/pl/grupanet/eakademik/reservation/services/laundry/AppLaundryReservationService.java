@@ -133,9 +133,9 @@ class AppLaundryReservationService implements LaundryReservationService {
                                                   @NonNull List<SlotNumber> slotNumbers,
                                                   @NonNull List<ReservationStatus> statuses,
                                                   @NonNull LocalDate reservationDate) {
-         if (statuses.isEmpty() || slotNumbers.isEmpty()) {
-             return  List.of();
-         }
+        if (statuses.isEmpty() || slotNumbers.isEmpty()) {
+            return List.of();
+        }
 
         DormitoryId dormitoryId = userData.dormitoryId();
         List<ReservationStatus> dbStatuses = statuses.contains(ReservationStatus.OPEN)
@@ -156,7 +156,7 @@ class AppLaundryReservationService implements LaundryReservationService {
             ReservationId expectedId = new ReservationId(dormitoryId, roomNumber, slotId);
             List<TermSnapshot> slotSnapshots = termSnapshotsById.get(expectedId);
 
-            // 1. Brak wpisów w bazie -> slot jest OPEN
+            // 1. No entries in DB -> slot is OPEN
             if (slotSnapshots == null || slotSnapshots.isEmpty()) {
                 if (statuses.contains(ReservationStatus.OPEN)) {
                     resolvedSlots.add(new ResolvedSlot(
@@ -167,7 +167,7 @@ class AppLaundryReservationService implements LaundryReservationService {
                 continue;
             }
 
-            // 2. Jeśli slot ma już zaakceptowaną rezerwację -> wygrywa ACCEPTED (1 właściciel)
+            // 2. If the slot already has an accepted reservation -> ACCEPTED wins (single owner)
             Optional<TermSnapshot> accepted = slotSnapshots.stream()
                     .filter(s -> s.status() == ReservationStatus.ACCEPTED)
                     .findFirst();
@@ -183,7 +183,7 @@ class AppLaundryReservationService implements LaundryReservationService {
                 continue;
             }
 
-            // 3. W przeciwnym razie mamy 1 lub więcej rezerwacji RESERVED -> łączymy widocznych w 1 slot
+            // 3. Otherwise there are 1+ RESERVED entries -> group visible owners into a single slot
             List<TermSnapshot> visibleForSlot = slotSnapshots.stream()
                     .filter(s -> statuses.contains(s.status()) && isVisibleForUser(s, finderUUID,
                             userData.isStaff()))
