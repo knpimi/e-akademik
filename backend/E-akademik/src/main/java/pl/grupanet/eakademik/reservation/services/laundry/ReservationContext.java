@@ -27,6 +27,9 @@ class ReservationContext {
 
     public ReservationContextDto prepareContext(UUID residentUUID, LocalDateTime reservationDate,
                                                 String roomToReserveId, int slotNumberId) {
+        if (reservationDate == null) {
+            throw new IllegalArgumentException("Reservation date is required");
+        }
         ResidentId residentId = new ResidentId(residentUUID);
         RoomNumber roomNumber = new RoomNumber(roomToReserveId);
         SlotNumber slotNumber = new SlotNumber(slotNumberId);
