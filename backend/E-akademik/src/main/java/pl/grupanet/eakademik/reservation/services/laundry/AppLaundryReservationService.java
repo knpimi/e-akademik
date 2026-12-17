@@ -25,12 +25,25 @@ import pl.grupanet.eakademik.user.dto.StaffDto;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 
 class AppLaundryReservationService implements LaundryReservationService {
 
+    static final int MAX_DATES_PER_REQUEST = 31;
+
     private record UserData(DormitoryId dormitoryId, boolean isStaff) {
+    }
+
+    private record SlotKey(LocalDate date, ReservationId reservationId) {
+    }
+
+    private record RoomDatePlan(LocalDate date,
+                                RoomNumber roomNumber,
+                                SlotsCalculator slotsCalculator,
+                                List<SlotNumber> slotNumbers) {
+    }
+
+    private record ResolvedRoomDate(RoomDatePlan plan, List<TermSnapshot> snapshots) {
     }
 
     private final UserProfileRepository userProfileRepository;
@@ -51,137 +64,241 @@ class AppLaundryReservationService implements LaundryReservationService {
     @Override
     public List<ReservationDTO> findReservations(UUID finderUUID, LocalDateTime reservationDate,
                                                  String roomToReserveId, List<ReservationStatus> statuses) {
+        if (reservationDate == null) {
+            throw new IllegalArgumentException("Reservation date is required");
+        }
         UserData userData = resolveUserData(finderUUID);
         DormitorySpecification specification = dormitoryRepository.get(userData.dormitoryId());
         RoomNumber roomNumber = new RoomNumber(roomToReserveId);
 
-        return findReservationsForRoom(specification, userData, finderUUID, reservationDate, roomNumber, statuses);
+        Map<LocalDate, Map<String, List<ReservationDTO>>> results = fetchReservationsBatched(
+                specification,
+                userData,
+                finderUUID,
+                List.of(reservationDate),
+                List.of(roomNumber),
+                statuses
+        );
+
+        return results
+                .getOrDefault(reservationDate.toLocalDate(), Map.of())
+                .getOrDefault(roomNumber.toString(), List.of());
     }
 
     @Override
     public ReservationByRoomsDTO findReservations(UUID finderUUID, LocalDateTime reservationDate,
                                                   List<ReservationStatus> statuses) {
+        if (reservationDate == null) {
+            throw new IllegalArgumentException("Reservation date is required");
+        }
         UserData userData = resolveUserData(finderUUID);
         DormitorySpecification specification = dormitoryRepository.get(userData.dormitoryId());
+        List<RoomNumber> rooms = specification.slotsRoomSpecification().getRooms();
 
-        return findReservationsForAllRooms(specification, userData, finderUUID, reservationDate, statuses);
+        Map<LocalDate, Map<String, List<ReservationDTO>>> results = fetchReservationsBatched(
+                specification,
+                userData,
+                finderUUID,
+                List.of(reservationDate),
+                rooms,
+                statuses
+        );
+
+        return new ReservationByRoomsDTO(new HashMap<>(results.getOrDefault(reservationDate.toLocalDate(), Map.of())));
     }
 
     @Override
     public ReservationByDateDTO findReservations(UUID finderUUID, List<LocalDateTime> reservationDates,
                                                  List<ReservationStatus> statuses) {
+        validateReservationDates(reservationDates);
+        if (reservationDates.isEmpty()) {
+            return new ReservationByDateDTO(new HashMap<>());
+        }
+
         UserData userData = resolveUserData(finderUUID);
         DormitorySpecification specification = dormitoryRepository.get(userData.dormitoryId());
+        List<RoomNumber> rooms = specification.slotsRoomSpecification().getRooms();
+
+        Map<LocalDate, Map<String, List<ReservationDTO>>> results = fetchReservationsBatched(
+                specification,
+                userData,
+                finderUUID,
+                reservationDates,
+                rooms,
+                statuses
+        );
 
         HashMap<LocalDate, ReservationByRoomsDTO> dates = new HashMap<>();
-        for (LocalDateTime reservationDate : reservationDates) {
-            dates.put(
-                    reservationDate.toLocalDate(),
-                    findReservationsForAllRooms(specification, userData, finderUUID, reservationDate, statuses)
-            );
+        for (Map.Entry<LocalDate, Map<String, List<ReservationDTO>>> entry : results.entrySet()) {
+            dates.put(entry.getKey(), new ReservationByRoomsDTO(new HashMap<>(entry.getValue())));
         }
 
         return new ReservationByDateDTO(dates);
     }
 
-    private ReservationByRoomsDTO findReservationsForAllRooms(DormitorySpecification specification,
-                                                              UserData userData,
-                                                              UUID finderUUID,
-                                                              LocalDateTime reservationDate,
-                                                              List<ReservationStatus> statuses) {
-        SlotsRoomSpecification slotsRoomSpecification = specification.slotsRoomSpecification();
-        HashMap<String, List<ReservationDTO>> rooms = new HashMap<>();
-
-        for (RoomNumber roomNumber : slotsRoomSpecification.getRooms()) {
-            List<ReservationDTO> roomReservations = findReservationsForRoom(
-                    specification, userData, finderUUID, reservationDate, roomNumber, statuses
+    private void validateReservationDates(List<LocalDateTime> reservationDates) {
+        if (reservationDates == null) {
+            throw new IllegalArgumentException("Reservation dates are required");
+        }
+        if (reservationDates.size() > MAX_DATES_PER_REQUEST) {
+            throw new IllegalArgumentException(
+                    "Too many dates requested. Maximum allowed is " + MAX_DATES_PER_REQUEST
             );
-            rooms.put(roomNumber.toString(), roomReservations);
+        }
+        if (reservationDates.stream().anyMatch(Objects::isNull)) {
+            throw new IllegalArgumentException("Reservation dates cannot contain null");
+        }
+    }
+
+    private Map<LocalDate, Map<String, List<ReservationDTO>>> fetchReservationsBatched(
+            DormitorySpecification specification,
+            UserData userData,
+            UUID finderUUID,
+            List<LocalDateTime> reservationDates,
+            List<RoomNumber> rooms,
+            List<ReservationStatus> statuses
+    ) {
+        DormitoryId dormitoryId = userData.dormitoryId();
+        Set<ReservationStatus> effectiveStatuses = statuses == null
+                ? Set.of()
+                : statuses.stream().filter(Objects::nonNull).collect(Collectors.toSet());
+        SlotsRoomSpecification slotsRoomSpecification = specification.slotsRoomSpecification();
+
+        Map<LocalDate, LocalDateTime> uniqueDates = new LinkedHashMap<>();
+        for (LocalDateTime dateTime : reservationDates) {
+            uniqueDates.putIfAbsent(dateTime.toLocalDate(), dateTime);
         }
 
-        return new ReservationByRoomsDTO(rooms);
-    }
+        if (effectiveStatuses.isEmpty() || uniqueDates.isEmpty()) {
+            return buildEmptyResults(uniqueDates.keySet(), rooms);
+        }
 
-    private List<ReservationDTO> findReservationsForRoom(DormitorySpecification specification,
-                                                         UserData userData,
-                                                         UUID finderUUID,
-                                                         LocalDateTime reservationDate,
-                                                         RoomNumber roomNumber,
-                                                         List<ReservationStatus> statuses) {
-        SlotsCalculator slotsCalculator = specification.slotsRoomSpecification()
-                .getCalculatorByRoomName(roomNumber)
-                .choose(reservationDate);
+        List<RoomDatePlan> plans = new ArrayList<>();
+        Set<SlotNumber> allSlotNumbers = new LinkedHashSet<>();
 
-        return getTermSnapshots(
-                slotsCalculator,
-                roomNumber,
-                userData,
-                finderUUID,
-                slotsCalculator.generateSlotIds(),
-                statuses,
-                reservationDate.toLocalDate()
-        );
-    }
-
-    private List<ReservationDTO> getTermSnapshots(@NonNull SlotsCalculator slotsCalculator,
-                                                  @NonNull RoomNumber roomNumber,
-                                                  @NonNull UserData userData,
-                                                  @NonNull UUID finderUUID,
-                                                  @NonNull List<SlotNumber> slotNumbers,
-                                                  @NonNull List<ReservationStatus> statuses,
-                                                  @NonNull LocalDate reservationDate) {
-        DormitoryId dormitoryId = userData.dormitoryId();
-        List<TermSnapshot> termSnapshots = laundryReservationRepository.findAllTermsForSlotAndDate(
-                dormitoryId,
-                slotNumbers,
-                statuses,
-                List.of(reservationDate)
-        );
-
-        Map<ReservationId, TermSnapshot> termSnapshotMap = termSnapshots.stream()
-                .collect(Collectors.toMap(TermSnapshot::id, Function.identity(), (first, second) -> first));
-
-        List<TermSnapshot> visibleSnapshots = new ArrayList<>();
-        for (SlotNumber slotId : slotNumbers) {
-            ReservationId expectedId = new ReservationId(dormitoryId, roomNumber, slotId);
-            TermSnapshot termSnapshot = termSnapshotMap.getOrDefault(
-                    expectedId,
-                    TermSnapshot.createOpenTerm(expectedId, reservationDate)
-            );
-
-            if (statuses.contains(termSnapshot.status()) && isVisibleForUser(termSnapshot, finderUUID, userData.isStaff())) {
-                visibleSnapshots.add(termSnapshot);
+        for (Map.Entry<LocalDate, LocalDateTime> dateEntry : uniqueDates.entrySet()) {
+            LocalDate date = dateEntry.getKey();
+            LocalDateTime dateTime = dateEntry.getValue();
+            for (RoomNumber roomNumber : rooms) {
+                SlotsCalculator slotsCalculator = slotsRoomSpecification
+                        .getCalculatorByRoomName(roomNumber)
+                        .choose(dateTime);
+                List<SlotNumber> slotIds = slotsCalculator.generateSlotIds();
+                allSlotNumbers.addAll(slotIds);
+                plans.add(new RoomDatePlan(date, roomNumber, slotsCalculator, slotIds));
             }
         }
 
-        List<ResidentId> residentIds = visibleSnapshots.stream()
-                .map(TermSnapshot::ownerId)
-                .filter(Objects::nonNull)
-                .distinct()
-                .toList();
+        List<ReservationStatus> dbStatuses = (effectiveStatuses.contains(ReservationStatus.OPEN)
+                || effectiveStatuses.contains(ReservationStatus.RESERVED))
+                ? List.of(ReservationStatus.RESERVED, ReservationStatus.ACCEPTED)
+                : List.of(ReservationStatus.ACCEPTED);
 
-        List<StaffId> staffIds = visibleSnapshots.stream()
-                .map(TermSnapshot::acceptedById)
-                .filter(Objects::nonNull)
-                .distinct()
-                .toList();
+        List<TermSnapshot> termSnapshots = allSlotNumbers.isEmpty()
+                ? List.of()
+                : laundryReservationRepository.findAllTermsForSlotAndDate(
+                        dormitoryId,
+                        new ArrayList<>(allSlotNumbers),
+                        dbStatuses,
+                        new ArrayList<>(uniqueDates.keySet())
+                );
 
-        Map<ResidentId, ResidentDto> residentsById = residentIds.isEmpty()
+        Map<SlotKey, List<TermSnapshot>> snapshotsByKey = termSnapshots.stream()
+                .collect(Collectors.groupingBy(snapshot -> new SlotKey(snapshot.startDate(), snapshot.id())));
+
+        List<ResolvedRoomDate> resolvedByPlan = new ArrayList<>(plans.size());
+        Set<ResidentId> allResidentIds = new LinkedHashSet<>();
+        Set<StaffId> allStaffIds = new LinkedHashSet<>();
+
+        for (RoomDatePlan plan : plans) {
+            List<TermSnapshot> visibleSnapshots = new ArrayList<>();
+            for (SlotNumber slotId : plan.slotNumbers()) {
+                ReservationId expectedId = new ReservationId(dormitoryId, plan.roomNumber(), slotId);
+                List<TermSnapshot> slotSnapshots = snapshotsByKey.get(new SlotKey(plan.date(), expectedId));
+
+                if (slotSnapshots == null || slotSnapshots.isEmpty()) {
+                    if (effectiveStatuses.contains(ReservationStatus.OPEN)) {
+                        visibleSnapshots.add(TermSnapshot.createOpenTerm(expectedId, plan.date()));
+                    }
+                    continue;
+                }
+
+                Optional<TermSnapshot> accepted = slotSnapshots.stream()
+                        .filter(s -> s.status() == ReservationStatus.ACCEPTED)
+                        .findFirst();
+                if (accepted.isPresent()) {
+                    TermSnapshot acceptedSnapshot = accepted.get();
+                    if (effectiveStatuses.contains(ReservationStatus.ACCEPTED)
+                            && isVisibleForUser(acceptedSnapshot, finderUUID, userData.isStaff())) {
+                        visibleSnapshots.add(acceptedSnapshot);
+                        collectParticipantIds(acceptedSnapshot, allResidentIds, allStaffIds);
+                    }
+                    continue;
+                }
+
+                slotSnapshots.stream()
+                        .filter(s -> effectiveStatuses.contains(s.status())
+                                && isVisibleForUser(s, finderUUID, userData.isStaff()))
+                        .findFirst()
+                        .ifPresent(reservedSnapshot -> {
+                            visibleSnapshots.add(reservedSnapshot);
+                            collectParticipantIds(reservedSnapshot, allResidentIds, allStaffIds);
+                        });
+            }
+            resolvedByPlan.add(new ResolvedRoomDate(plan, visibleSnapshots));
+        }
+
+        Map<ResidentId, ResidentDto> residentsById = allResidentIds.isEmpty()
                 ? Map.of()
-                : userProfileRepository.findByResidentIds(residentIds);
+                : userProfileRepository.findByResidentIds(new ArrayList<>(allResidentIds));
 
-        Map<StaffId, StaffDto> staffById = staffIds.isEmpty()
+        Map<StaffId, StaffDto> staffById = allStaffIds.isEmpty()
                 ? Map.of()
-                : userProfileRepository.findByStaffIds(staffIds);
+                : userProfileRepository.findByStaffIds(new ArrayList<>(allStaffIds));
 
-        return visibleSnapshots.stream()
-                .map(snapshot -> toDto(
-                        snapshot,
-                        slotsCalculator.calculateSlotHoursById(snapshot.id().slotNumber()),
-                        snapshot.ownerId() != null ? residentsById.get(snapshot.ownerId()) : null,
-                        snapshot.acceptedById() != null ? staffById.get(snapshot.acceptedById()) : null
-                ))
-                .toList();
+        Map<LocalDate, Map<String, List<ReservationDTO>>> resultsByDate = new LinkedHashMap<>();
+        for (LocalDate date : uniqueDates.keySet()) {
+            resultsByDate.put(date, new HashMap<>());
+        }
+
+        for (ResolvedRoomDate resolved : resolvedByPlan) {
+            RoomDatePlan plan = resolved.plan();
+            List<ReservationDTO> dtos = resolved.snapshots().stream()
+                    .map(snapshot -> toDto(
+                            snapshot,
+                            plan.slotsCalculator().calculateSlotHoursById(snapshot.id().slotNumber()),
+                            snapshot.ownerId() != null ? residentsById.get(snapshot.ownerId()) : null,
+                            snapshot.acceptedById() != null ? staffById.get(snapshot.acceptedById()) : null
+                    ))
+                    .toList();
+            resultsByDate.get(plan.date()).put(plan.roomNumber().toString(), dtos);
+        }
+
+        return resultsByDate;
+    }
+
+    private Map<LocalDate, Map<String, List<ReservationDTO>>> buildEmptyResults(Set<LocalDate> dates,
+                                                                                List<RoomNumber> rooms) {
+        Map<LocalDate, Map<String, List<ReservationDTO>>> emptyResults = new LinkedHashMap<>();
+        for (LocalDate date : dates) {
+            Map<String, List<ReservationDTO>> emptyRooms = new HashMap<>();
+            for (RoomNumber roomNumber : rooms) {
+                emptyRooms.put(roomNumber.toString(), List.of());
+            }
+            emptyResults.put(date, emptyRooms);
+        }
+        return emptyResults;
+    }
+
+    private void collectParticipantIds(TermSnapshot snapshot,
+                                       Set<ResidentId> allResidentIds,
+                                       Set<StaffId> allStaffIds) {
+        if (snapshot.ownerId() != null) {
+            allResidentIds.add(snapshot.ownerId());
+        }
+        if (snapshot.acceptedById() != null) {
+            allStaffIds.add(snapshot.acceptedById());
+        }
     }
 
     private boolean isVisibleForUser(TermSnapshot snapshot, UUID finderUUID, boolean isStaff) {
