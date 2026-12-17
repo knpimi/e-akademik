@@ -581,10 +581,16 @@ class AppLaundryReservationServiceTest {
         assertThat(staffView.getFirst().reservedBy()).containsExactly(resident1Dto.toCommonDto());
         assertThat(staffView.getFirst().approvedBy()).isEqualTo(staffDto.toCommonDto());
 
-        // Resident 2 does not mistakenly see the already-accepted slot as RESERVED
+        // Resident 2 does not mistakenly see the already-accepted slot as RESERVED (even for RESERVED-only query)
         List<ReservationDTO> resident2View = service.findReservations(
                 resident2Uuid, dateTime, "211", List.of(ReservationStatus.values())
         );
         assertThat(resident2View).isEmpty();
+        assertThat(service.findReservations(
+                resident2Uuid, dateTime, "211", List.of(ReservationStatus.RESERVED)
+        )).isEmpty();
+        assertThat(service.findReservations(
+                staffUuid, dateTime, "211", List.of(ReservationStatus.RESERVED)
+        )).isEmpty();
     }
 }

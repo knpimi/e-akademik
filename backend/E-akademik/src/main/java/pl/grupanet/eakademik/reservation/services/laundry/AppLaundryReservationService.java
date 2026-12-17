@@ -138,7 +138,8 @@ class AppLaundryReservationService implements LaundryReservationService {
         }
 
         DormitoryId dormitoryId = userData.dormitoryId();
-        List<ReservationStatus> dbStatuses = statuses.contains(ReservationStatus.OPEN)
+        List<ReservationStatus> dbStatuses = (statuses.contains(ReservationStatus.OPEN)
+                || statuses.contains(ReservationStatus.RESERVED))
                 ? List.of(ReservationStatus.RESERVED, ReservationStatus.ACCEPTED)
                 : statuses;
         List<TermSnapshot> termSnapshots = laundryReservationRepository.findAllTermsForSlotAndDate(
