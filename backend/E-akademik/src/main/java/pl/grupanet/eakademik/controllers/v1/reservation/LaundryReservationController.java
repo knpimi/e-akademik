@@ -77,7 +77,7 @@ class LaundryReservationController {
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ReservationDTO.class))),
             @ApiResponse(responseCode = "400", description = "Reservation not found, already accepted, or invalid data",
                     content = @Content(mediaType = "text/plain", schema = @Schema(implementation = String.class))),
-            @ApiResponse(responseCode = "403", description = "Access denied (STAFF role required)", content = @Content)
+            @ApiResponse(responseCode = "403", description = "Access denied (STAFF role required and staff must belong to the reservation's dormitory)", content = @Content)
     })
     @PreAuthorize("hasRole('STAFF')")
     @PostMapping("/accept")
@@ -135,7 +135,7 @@ class LaundryReservationController {
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ReservationDTO.class))),
             @ApiResponse(responseCode = "400", description = "Reservation not found, not in ACCEPTED status, or invalid data",
                     content = @Content(mediaType = "text/plain", schema = @Schema(implementation = String.class))),
-            @ApiResponse(responseCode = "403", description = "Access denied (STAFF role required)", content = @Content)
+            @ApiResponse(responseCode = "403", description = "Access denied (STAFF role required and staff must belong to the reservation's dormitory)", content = @Content)
     })
     @PreAuthorize("hasRole('STAFF')")
     @DeleteMapping("/staff")
