@@ -747,9 +747,13 @@ class AppLaundryReservationServiceTest {
 
         ReservationByRoomsDTO emptyListResult = service.findReservations(residentUuid, dateTime, List.of());
         ReservationByRoomsDTO nullListResult = service.findReservations(residentUuid, dateTime, null);
+        ReservationByRoomsDTO nullElementResult = service.findReservations(
+                residentUuid, dateTime, java.util.Collections.singletonList(null)
+        );
 
         assertThat(emptyListResult.rooms().get("211")).isEmpty();
         assertThat(nullListResult.rooms().get("211")).isEmpty();
+        assertThat(nullElementResult.rooms().get("211")).isEmpty();
         verifyNoInteractions(laundryReservationRepository);
         verify(userProfileRepository, never()).findByResidentIds(any());
         verify(userProfileRepository, never()).findByStaffIds(any());

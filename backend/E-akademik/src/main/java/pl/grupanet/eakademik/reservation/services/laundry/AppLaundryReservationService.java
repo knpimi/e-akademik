@@ -43,6 +43,9 @@ class AppLaundryReservationService implements LaundryReservationService {
                                 List<SlotNumber> slotNumbers) {
     }
 
+    private record ResolvedRoomDate(RoomDatePlan plan, List<TermSnapshot> snapshots) {
+    }
+
     private final UserProfileRepository userProfileRepository;
     private final LaundryReservationRepository laundryReservationRepository;
     private final ReservationContext reservationContext;
@@ -156,7 +159,9 @@ class AppLaundryReservationService implements LaundryReservationService {
             List<ReservationStatus> statuses
     ) {
         DormitoryId dormitoryId = userData.dormitoryId();
-        List<ReservationStatus> effectiveStatuses = statuses == null ? List.of() : statuses;
+        Set<ReservationStatus> effectiveStatuses = statuses == null
+                ? Set.of()
+                : statuses.stream().filter(Objects::nonNull).collect(Collectors.toSet());
         SlotsRoomSpecification slotsRoomSpecification = specification.slotsRoomSpecification();
 
         Map<LocalDate, LocalDateTime> uniqueDates = new LinkedHashMap<>();
@@ -201,7 +206,7 @@ class AppLaundryReservationService implements LaundryReservationService {
         Map<SlotKey, List<TermSnapshot>> snapshotsByKey = termSnapshots.stream()
                 .collect(Collectors.groupingBy(snapshot -> new SlotKey(snapshot.startDate(), snapshot.id())));
 
-        Map<RoomDatePlan, List<TermSnapshot>> visibleByPlan = new LinkedHashMap<>();
+        List<ResolvedRoomDate> resolvedByPlan = new ArrayList<>(plans.size());
         Set<ResidentId> allResidentIds = new LinkedHashSet<>();
         Set<StaffId> allStaffIds = new LinkedHashSet<>();
 
@@ -240,7 +245,7 @@ class AppLaundryReservationService implements LaundryReservationService {
                             collectParticipantIds(reservedSnapshot, allResidentIds, allStaffIds);
                         });
             }
-            visibleByPlan.put(plan, visibleSnapshots);
+            resolvedByPlan.add(new ResolvedRoomDate(plan, visibleSnapshots));
         }
 
         Map<ResidentId, ResidentDto> residentsById = allResidentIds.isEmpty()
@@ -256,9 +261,9 @@ class AppLaundryReservationService implements LaundryReservationService {
             resultsByDate.put(date, new HashMap<>());
         }
 
-        for (Map.Entry<RoomDatePlan, List<TermSnapshot>> entry : visibleByPlan.entrySet()) {
-            RoomDatePlan plan = entry.getKey();
-            List<ReservationDTO> dtos = entry.getValue().stream()
+        for (ResolvedRoomDate resolved : resolvedByPlan) {
+            RoomDatePlan plan = resolved.plan();
+            List<ReservationDTO> dtos = resolved.snapshots().stream()
                     .map(snapshot -> toDto(
                             snapshot,
                             plan.slotsCalculator().calculateSlotHoursById(snapshot.id().slotNumber()),
