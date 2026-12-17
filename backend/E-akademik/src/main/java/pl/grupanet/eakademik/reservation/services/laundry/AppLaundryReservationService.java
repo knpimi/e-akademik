@@ -164,6 +164,10 @@ class AppLaundryReservationService implements LaundryReservationService {
             uniqueDates.putIfAbsent(dateTime.toLocalDate(), dateTime);
         }
 
+        if (effectiveStatuses.isEmpty() || uniqueDates.isEmpty()) {
+            return buildEmptyResults(uniqueDates.keySet(), rooms);
+        }
+
         List<RoomDatePlan> plans = new ArrayList<>();
         Set<SlotNumber> allSlotNumbers = new LinkedHashSet<>();
 
@@ -180,12 +184,17 @@ class AppLaundryReservationService implements LaundryReservationService {
             }
         }
 
-        List<TermSnapshot> termSnapshots = (allSlotNumbers.isEmpty() || uniqueDates.isEmpty())
+        List<ReservationStatus> dbStatuses = (effectiveStatuses.contains(ReservationStatus.OPEN)
+                || effectiveStatuses.contains(ReservationStatus.RESERVED))
+                ? List.of(ReservationStatus.RESERVED, ReservationStatus.ACCEPTED)
+                : List.of(ReservationStatus.ACCEPTED);
+
+        List<TermSnapshot> termSnapshots = allSlotNumbers.isEmpty()
                 ? List.of()
                 : laundryReservationRepository.findAllTermsForSlotAndDate(
                         dormitoryId,
                         new ArrayList<>(allSlotNumbers),
-                        effectiveStatuses,
+                        dbStatuses,
                         new ArrayList<>(uniqueDates.keySet())
                 );
 
@@ -203,24 +212,33 @@ class AppLaundryReservationService implements LaundryReservationService {
                 List<TermSnapshot> slotSnapshots = snapshotsByKey.get(new SlotKey(plan.date(), expectedId));
 
                 if (slotSnapshots == null || slotSnapshots.isEmpty()) {
-                    TermSnapshot openTerm = TermSnapshot.createOpenTerm(expectedId, plan.date());
-                    if (effectiveStatuses.contains(openTerm.status())) {
-                        visibleSnapshots.add(openTerm);
+                    if (effectiveStatuses.contains(ReservationStatus.OPEN)) {
+                        visibleSnapshots.add(TermSnapshot.createOpenTerm(expectedId, plan.date()));
                     }
-                } else {
-                    for (TermSnapshot termSnapshot : slotSnapshots) {
-                        if (effectiveStatuses.contains(termSnapshot.status())
-                                && isVisibleForUser(termSnapshot, finderUUID, userData.isStaff())) {
-                            visibleSnapshots.add(termSnapshot);
-                            if (termSnapshot.ownerId() != null) {
-                                allResidentIds.add(termSnapshot.ownerId());
-                            }
-                            if (termSnapshot.acceptedById() != null) {
-                                allStaffIds.add(termSnapshot.acceptedById());
-                            }
-                        }
-                    }
+                    continue;
                 }
+
+                Optional<TermSnapshot> accepted = slotSnapshots.stream()
+                        .filter(s -> s.status() == ReservationStatus.ACCEPTED)
+                        .findFirst();
+                if (accepted.isPresent()) {
+                    TermSnapshot acceptedSnapshot = accepted.get();
+                    if (effectiveStatuses.contains(ReservationStatus.ACCEPTED)
+                            && isVisibleForUser(acceptedSnapshot, finderUUID, userData.isStaff())) {
+                        visibleSnapshots.add(acceptedSnapshot);
+                        collectParticipantIds(acceptedSnapshot, allResidentIds, allStaffIds);
+                    }
+                    continue;
+                }
+
+                slotSnapshots.stream()
+                        .filter(s -> effectiveStatuses.contains(s.status())
+                                && isVisibleForUser(s, finderUUID, userData.isStaff()))
+                        .findFirst()
+                        .ifPresent(reservedSnapshot -> {
+                            visibleSnapshots.add(reservedSnapshot);
+                            collectParticipantIds(reservedSnapshot, allResidentIds, allStaffIds);
+                        });
             }
             visibleByPlan.put(plan, visibleSnapshots);
         }
@@ -252,6 +270,30 @@ class AppLaundryReservationService implements LaundryReservationService {
         }
 
         return resultsByDate;
+    }
+
+    private Map<LocalDate, Map<String, List<ReservationDTO>>> buildEmptyResults(Set<LocalDate> dates,
+                                                                                List<RoomNumber> rooms) {
+        Map<LocalDate, Map<String, List<ReservationDTO>>> emptyResults = new LinkedHashMap<>();
+        for (LocalDate date : dates) {
+            Map<String, List<ReservationDTO>> emptyRooms = new HashMap<>();
+            for (RoomNumber roomNumber : rooms) {
+                emptyRooms.put(roomNumber.toString(), List.of());
+            }
+            emptyResults.put(date, emptyRooms);
+        }
+        return emptyResults;
+    }
+
+    private void collectParticipantIds(TermSnapshot snapshot,
+                                       Set<ResidentId> allResidentIds,
+                                       Set<StaffId> allStaffIds) {
+        if (snapshot.ownerId() != null) {
+            allResidentIds.add(snapshot.ownerId());
+        }
+        if (snapshot.acceptedById() != null) {
+            allStaffIds.add(snapshot.acceptedById());
+        }
     }
 
     private boolean isVisibleForUser(TermSnapshot snapshot, UUID finderUUID, boolean isStaff) {
