@@ -190,4 +190,15 @@ class ReservationContextTest {
 
         verifyNoInteractions(slotsCalculator);
     }
+
+    @Test
+    void shouldThrowIllegalArgumentExceptionWhenReservationDateIsNull() {
+        UUID residentUuid = UUID.randomUUID();
+
+        assertThatThrownBy(() -> reservationContext.prepareContext(residentUuid, null, "101A", 1))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Reservation date is required");
+
+        verifyNoInteractions(userProfileRepository, dormitoryRepository, slotsCalculator);
+    }
 }

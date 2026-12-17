@@ -39,6 +39,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -442,5 +443,48 @@ class AppLaundryReservationServiceTest {
         verify(userProfileRepository, times(1)).findByResidentIds(List.of(residentId));
         verify(userProfileRepository, never()).findByResidentId(otherResidentId);
         verify(dormitoryRepository, times(1)).get(dormitoryId);
+    }
+
+    @Test
+    void shouldThrowIllegalArgumentExceptionWhenFindingReservationsForNonExistentRoom() {
+        UUID residentUuid = UUID.randomUUID();
+        DormitoryId dormitoryId = createDormitoryId();
+        ResidentId residentId = new ResidentId(residentUuid);
+        ResidentDto residentDto = createResidentDto(residentId, dormitoryId);
+        RoomNumber unknownRoom = new RoomNumber("999");
+        LocalDateTime dateTime = LocalDateTime.of(2026, 11, 21, 10, 0);
+
+        when(userProfileRepository.findByResidentId(residentId)).thenReturn(residentDto);
+        when(dormitoryRepository.get(dormitoryId)).thenReturn(dormitorySpecification);
+        when(dormitorySpecification.slotsRoomSpecification().getCalculatorByRoomName(unknownRoom))
+                .thenThrow(new IllegalArgumentException("Unknown room name: 999"));
+
+        assertThatThrownBy(() -> service.findReservations(
+                residentUuid, dateTime, "999", List.of(ReservationStatus.RESERVED)
+        ))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Unknown room name: 999");
+
+        verifyNoInteractions(laundryReservationRepository);
+    }
+
+    @Test
+    void shouldThrowIllegalArgumentExceptionWhenFindingReservationsWithNullDate() {
+        UUID residentUuid = UUID.randomUUID();
+        List<ReservationStatus> statuses = List.of(ReservationStatus.RESERVED);
+
+        assertThatThrownBy(() -> service.findReservations(residentUuid, (LocalDateTime) null, "211", statuses))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Reservation date is required");
+
+        assertThatThrownBy(() -> service.findReservations(residentUuid, (LocalDateTime) null, statuses))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Reservation date is required");
+
+        assertThatThrownBy(() -> service.findReservations(residentUuid, (List<LocalDateTime>) null, statuses))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Reservation date is required");
+
+        verifyNoInteractions(userProfileRepository, dormitoryRepository, laundryReservationRepository);
     }
 }

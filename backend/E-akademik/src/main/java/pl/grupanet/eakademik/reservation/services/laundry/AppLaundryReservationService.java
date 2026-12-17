@@ -51,6 +51,9 @@ class AppLaundryReservationService implements LaundryReservationService {
     @Override
     public List<ReservationDTO> findReservations(UUID finderUUID, LocalDateTime reservationDate,
                                                  String roomToReserveId, List<ReservationStatus> statuses) {
+        if (reservationDate == null) {
+            throw new IllegalArgumentException("Reservation date is required");
+        }
         UserData userData = resolveUserData(finderUUID);
         DormitorySpecification specification = dormitoryRepository.get(userData.dormitoryId());
         RoomNumber roomNumber = new RoomNumber(roomToReserveId);
@@ -61,6 +64,9 @@ class AppLaundryReservationService implements LaundryReservationService {
     @Override
     public ReservationByRoomsDTO findReservations(UUID finderUUID, LocalDateTime reservationDate,
                                                   List<ReservationStatus> statuses) {
+        if (reservationDate == null) {
+            throw new IllegalArgumentException("Reservation date is required");
+        }
         UserData userData = resolveUserData(finderUUID);
         DormitorySpecification specification = dormitoryRepository.get(userData.dormitoryId());
 
@@ -70,6 +76,9 @@ class AppLaundryReservationService implements LaundryReservationService {
     @Override
     public ReservationByDateDTO findReservations(UUID finderUUID, List<LocalDateTime> reservationDates,
                                                  List<ReservationStatus> statuses) {
+        if (reservationDates == null || reservationDates.stream().anyMatch(Objects::isNull)) {
+            throw new IllegalArgumentException("Reservation date is required");
+        }
         UserData userData = resolveUserData(finderUUID);
         DormitorySpecification specification = dormitoryRepository.get(userData.dormitoryId());
 
