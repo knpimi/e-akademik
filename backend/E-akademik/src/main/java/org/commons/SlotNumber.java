@@ -17,7 +17,7 @@ public class SlotNumber {
 
     @Override
     public String toString() {
-        return number+"";
+        return number + "";
     }
 
     @Override

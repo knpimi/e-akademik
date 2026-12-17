@@ -6,7 +6,7 @@ import org.springframework.web.bind.annotation.RestController;
 import pl.grupanet.eakademik.reservation.services.laundry.LaundryReservationService;
 
 @RestController
-@RequestMapping( "reservation/laundry")
+@RequestMapping("reservation/laundry")
 @RequiredArgsConstructor
 public class LaundryReservationController {
     private final LaundryReservationService laundryReservationService;

@@ -19,4 +19,5 @@ record UpdateResidentRequest(
 
         @Schema(description = "Resident surname", example = "Kowalski", requiredMode = Schema.RequiredMode.REQUIRED)
         String surname
-) {}
+) {
+}

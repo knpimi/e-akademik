@@ -21,4 +21,5 @@ record StaffResponse(
 
         @Schema(description = "Dormitory name", example = "Ds-3 Bartek")
         String dormitoryName
-) {}
+) {
+}

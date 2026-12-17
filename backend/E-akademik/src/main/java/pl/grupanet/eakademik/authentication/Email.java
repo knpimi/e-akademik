@@ -15,7 +15,7 @@ public class Email extends Name {
 
     private static String validateEmail(String email) {
         String normalizedEmail = email.trim().toLowerCase(Locale.ROOT);
-        if(!EMAIL_PATTERN.matcher(normalizedEmail).matches()) {
+        if (!EMAIL_PATTERN.matcher(normalizedEmail).matches()) {
             throw new IllegalArgumentException("Invalid email address");
         }
         return normalizedEmail;

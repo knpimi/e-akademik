@@ -8,7 +8,7 @@ import org.commons.SlotNumber;
 import java.util.Objects;
 
 public record ReservationId(@NonNull DormitoryId dormitoryId, @NonNull RoomNumber roomNumber,
-                     @NonNull SlotNumber slotNumber) {
+                            @NonNull SlotNumber slotNumber) {
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
