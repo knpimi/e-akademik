@@ -83,7 +83,7 @@ public class SecurityConfiguration {
                     auth.anyRequest().authenticated();
                 })
                 .addFilterBefore(
-                        new JwtAuthFilter(tokenService, userDetailsService()),
+                        new JwtAuthFilter(tokenService),
                         UsernamePasswordAuthenticationFilter.class
                 );
 
