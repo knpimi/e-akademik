@@ -4,6 +4,7 @@ import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.Cookie;
+import org.commons.Role;
 import org.commons.users.UserId;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -15,10 +16,8 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.core.userdetails.User;
-import org.springframework.security.core.userdetails.UserDetails;
-import org.springframework.security.core.userdetails.UserDetailsService;
 import pl.grupanet.eakademik.authentication.Email;
+import pl.grupanet.eakademik.authentication.jwt.ParsedToken;
 import pl.grupanet.eakademik.authentication.jwt.TokenService;
 
 import java.io.IOException;
@@ -31,14 +30,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 class JwtAuthFilterTest {
 
     private TokenService tokenService;
-    private UserDetailsService userDetailsService;
     private FilterChain filterChain;
     private JwtAuthFilter jwtAuthFilter;
 
@@ -46,9 +46,8 @@ class JwtAuthFilterTest {
     void setUp() {
         SecurityContextHolder.clearContext();
         tokenService = mock(TokenService.class);
-        userDetailsService = mock(UserDetailsService.class);
         filterChain = mock(FilterChain.class);
-        jwtAuthFilter = new JwtAuthFilter(tokenService, userDetailsService);
+        jwtAuthFilter = new JwtAuthFilter(tokenService);
     }
 
     @AfterEach
@@ -57,19 +56,12 @@ class JwtAuthFilterTest {
     }
 
     @Test
-    void shouldAuthenticateFromBearerHeaderAndSetUserIdAsPrincipal() throws ServletException, IOException {
+    void shouldAuthenticateFromBearerHeaderWithSingleTokenParse() throws ServletException, IOException {
         Email email = new Email("resident@example.com");
         UserId userId = UserId.generate();
-        UserDetails userDetails = new User(
-                email.toString(),
-                "encoded-password",
-                List.of(new SimpleGrantedAuthority("ROLE_RESIDENT"))
-        );
 
-        when(tokenService.extractEmail("valid-bearer-token")).thenReturn(email);
-        when(tokenService.extractUserId("valid-bearer-token")).thenReturn(userId);
-        when(userDetailsService.loadUserByUsername(email.toString())).thenReturn(userDetails);
-        when(tokenService.isTokenValid("valid-bearer-token", email)).thenReturn(true);
+        when(tokenService.parseToken("valid-bearer-token"))
+                .thenReturn(new ParsedToken(userId, email, Role.RESIDENT));
 
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.addHeader(HttpHeaders.AUTHORIZATION, "Bearer valid-bearer-token");
@@ -81,6 +73,8 @@ class JwtAuthFilterTest {
         assertEquals(userId, authentication.getPrincipal());
         assertEquals(userId.toString(), authentication.getName());
         assertTrue(authentication.getAuthorities().contains(new SimpleGrantedAuthority("ROLE_RESIDENT")));
+        verify(tokenService, times(1)).parseToken("valid-bearer-token");
+        verifyNoMoreInteractions(tokenService);
         verify(filterChain).doFilter(request, response);
     }
 
@@ -88,16 +82,9 @@ class JwtAuthFilterTest {
     void shouldFallbackToJwtCookieWhenAuthorizationHeaderIsMissing() throws ServletException, IOException {
         Email email = new Email("cookie@example.com");
         UserId userId = UserId.generate();
-        UserDetails userDetails = new User(
-                email.toString(),
-                "encoded-password",
-                List.of(new SimpleGrantedAuthority("ROLE_STAFF"))
-        );
 
-        when(tokenService.extractEmail("cookie-token")).thenReturn(email);
-        when(tokenService.extractUserId("cookie-token")).thenReturn(userId);
-        when(userDetailsService.loadUserByUsername(email.toString())).thenReturn(userDetails);
-        when(tokenService.isTokenValid("cookie-token", email)).thenReturn(true);
+        when(tokenService.parseToken("cookie-token"))
+                .thenReturn(new ParsedToken(userId, email, Role.STAFF));
 
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.setCookies(new Cookie("jwt_token", "cookie-token"));
@@ -108,6 +95,9 @@ class JwtAuthFilterTest {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         assertEquals(userId, authentication.getPrincipal());
         assertEquals(userId.toString(), authentication.getName());
+        assertTrue(authentication.getAuthorities().contains(new SimpleGrantedAuthority("ROLE_STAFF")));
+        verify(tokenService, times(1)).parseToken("cookie-token");
+        verifyNoMoreInteractions(tokenService);
         verify(filterChain).doFilter(request, response);
     }
 
@@ -115,16 +105,9 @@ class JwtAuthFilterTest {
     void shouldPreferBearerHeaderOverJwtCookieWhenBothArePresent() throws ServletException, IOException {
         Email bearerEmail = new Email("bearer@example.com");
         UserId bearerUserId = UserId.generate();
-        UserDetails userDetails = new User(
-                bearerEmail.toString(),
-                "encoded-password",
-                List.of(new SimpleGrantedAuthority("ROLE_ADMIN"))
-        );
 
-        when(tokenService.extractEmail("bearer-token")).thenReturn(bearerEmail);
-        when(tokenService.extractUserId("bearer-token")).thenReturn(bearerUserId);
-        when(userDetailsService.loadUserByUsername(bearerEmail.toString())).thenReturn(userDetails);
-        when(tokenService.isTokenValid("bearer-token", bearerEmail)).thenReturn(true);
+        when(tokenService.parseToken("bearer-token"))
+                .thenReturn(new ParsedToken(bearerUserId, bearerEmail, Role.ADMIN));
 
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.addHeader(HttpHeaders.AUTHORIZATION, "Bearer bearer-token");
@@ -135,8 +118,9 @@ class JwtAuthFilterTest {
 
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         assertEquals(bearerUserId, authentication.getPrincipal());
-        verify(tokenService).extractEmail("bearer-token");
-        verify(tokenService, never()).extractEmail("cookie-token");
+        assertTrue(authentication.getAuthorities().contains(new SimpleGrantedAuthority("ROLE_ADMIN")));
+        verify(tokenService, times(1)).parseToken("bearer-token");
+        verify(tokenService, never()).parseToken("cookie-token");
         verify(filterChain).doFilter(request, response);
     }
 
@@ -144,16 +128,9 @@ class JwtAuthFilterTest {
     void shouldFallbackToCookieWhenAuthorizationHeaderIsNotBearer() throws ServletException, IOException {
         Email email = new Email("cookie.basic@example.com");
         UserId userId = UserId.generate();
-        UserDetails userDetails = new User(
-                email.toString(),
-                "encoded-password",
-                List.of(new SimpleGrantedAuthority("ROLE_RESIDENT"))
-        );
 
-        when(tokenService.extractEmail("cookie-token")).thenReturn(email);
-        when(tokenService.extractUserId("cookie-token")).thenReturn(userId);
-        when(userDetailsService.loadUserByUsername(email.toString())).thenReturn(userDetails);
-        when(tokenService.isTokenValid("cookie-token", email)).thenReturn(true);
+        when(tokenService.parseToken("cookie-token"))
+                .thenReturn(new ParsedToken(userId, email, Role.RESIDENT));
 
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.addHeader(HttpHeaders.AUTHORIZATION, "Basic dXNlcjpwYXNz");
@@ -164,13 +141,13 @@ class JwtAuthFilterTest {
 
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         assertEquals(userId, authentication.getPrincipal());
-        verify(tokenService).extractEmail("cookie-token");
+        verify(tokenService, times(1)).parseToken("cookie-token");
         verify(filterChain).doFilter(request, response);
     }
 
     @Test
     void shouldNotAuthenticateWhenBearerTokenIsInvalid() throws ServletException, IOException {
-        when(tokenService.extractEmail("invalid-token")).thenThrow(new JwtException("Invalid token"));
+        when(tokenService.parseToken("invalid-token")).thenThrow(new JwtException("Invalid token"));
 
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.addHeader(HttpHeaders.AUTHORIZATION, "Bearer invalid-token");
@@ -179,7 +156,21 @@ class JwtAuthFilterTest {
         jwtAuthFilter.doFilterInternal(request, response, filterChain);
 
         assertNull(SecurityContextHolder.getContext().getAuthentication());
-        verifyNoInteractions(userDetailsService);
+        verify(filterChain).doFilter(request, response);
+    }
+
+    @Test
+    void shouldNotAuthenticateWhenTokenClaimsAreInvalid() throws ServletException, IOException {
+        when(tokenService.parseToken("missing-claims-token"))
+                .thenThrow(new IllegalArgumentException("Invalid token"));
+
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.addHeader(HttpHeaders.AUTHORIZATION, "Bearer missing-claims-token");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        jwtAuthFilter.doFilterInternal(request, response, filterChain);
+
+        assertNull(SecurityContextHolder.getContext().getAuthentication());
         verify(filterChain).doFilter(request, response);
     }
 
@@ -191,7 +182,7 @@ class JwtAuthFilterTest {
         jwtAuthFilter.doFilterInternal(request, response, filterChain);
 
         assertNull(SecurityContextHolder.getContext().getAuthentication());
-        verifyNoInteractions(tokenService, userDetailsService);
+        verifyNoInteractions(tokenService);
         verify(filterChain).doFilter(request, response);
     }
 
@@ -211,8 +202,7 @@ class JwtAuthFilterTest {
         jwtAuthFilter.doFilterInternal(request, response, filterChain);
 
         assertSame(existingAuth, SecurityContextHolder.getContext().getAuthentication());
-        verify(tokenService, never()).extractEmail(any());
-        verifyNoInteractions(userDetailsService);
+        verify(tokenService, never()).parseToken(any());
         verify(filterChain).doFilter(request, response);
     }
 }
