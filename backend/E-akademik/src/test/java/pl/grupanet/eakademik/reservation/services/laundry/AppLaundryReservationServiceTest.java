@@ -298,10 +298,14 @@ class AppLaundryReservationServiceTest {
 
         List<ReservationDTO> results = service.findReservations(finderUuid, dateTime, "101A", allStatuses);
 
-        assertThat(results).hasSize(2);
-        assertThat(results).extracting(ReservationDTO::slotNumber).containsExactly(1, 3);
+        assertThat(results).hasSize(3);
+        assertThat(results).extracting(ReservationDTO::slotNumber).containsExactly(1, 2, 3);
+        assertThat(results.get(0).status()).isEqualTo(ReservationStatus.RESERVED);
         assertThat(results.get(0).reservedBy()).containsExactly(finderDto.toCommonDto());
+        assertThat(results.get(1).status()).isEqualTo(ReservationStatus.RESERVED);
         assertThat(results.get(1).reservedBy()).isEmpty();
+        assertThat(results.get(2).status()).isEqualTo(ReservationStatus.OPEN);
+        assertThat(results.get(2).reservedBy()).isEmpty();
         verify(userProfileRepository).findByResidentIds(List.of(finderId));
         verify(userProfileRepository, never()).findByResidentId(otherResidentId);
         verifyNoMoreInteractions(userProfileRepository);
@@ -442,7 +446,10 @@ class AppLaundryReservationServiceTest {
                 .containsExactly(1, 2);
         assertThat(result.rooms().get(room2.toString()))
                 .extracting(ReservationDTO::slotNumber)
-                .containsExactly(1);
+                .containsExactly(1, 2);
+        assertThat(result.rooms().get(room2.toString()).get(0).status()).isEqualTo(ReservationStatus.OPEN);
+        assertThat(result.rooms().get(room2.toString()).get(1).status()).isEqualTo(ReservationStatus.RESERVED);
+        assertThat(result.rooms().get(room2.toString()).get(1).reservedBy()).isEmpty();
 
         verify(userProfileRepository, times(1)).findByResidentId(residentId);
         verify(userProfileRepository, times(1)).findByResidentIds(List.of(residentId));

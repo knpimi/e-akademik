@@ -180,6 +180,17 @@ class LaundryReservationControllerTest {
                 .andExpect(jsonPath("$.reservedBy[0].userId").value(resident1.toString()))
                 .andExpect(jsonPath("$.approvedBy").doesNotExist());
 
+        // Before resident2 reserves slot 0, resident2 still sees it as RESERVED with empty reservedBy
+        mockMvc.perform(get(API_URL + "/room/211")
+                        .with(authAs(resident2, Role.RESIDENT))
+                        .param("date", DATE_1.toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(8)))
+                .andExpect(jsonPath("$[0].slotNumber").value(0))
+                .andExpect(jsonPath("$[0].status").value("RESERVED"))
+                .andExpect(jsonPath("$[0].reservedBy", hasSize(0)))
+                .andExpect(jsonPath("$[1].status").value("OPEN"));
+
         mockMvc.perform(post(API_URL)
                         .with(authAs(resident2, Role.RESIDENT))
                         .contentType(MediaType.APPLICATION_JSON)
@@ -244,6 +255,30 @@ class LaundryReservationControllerTest {
                 .andExpect(jsonPath("$.reservedBy", hasSize(1)))
                 .andExpect(jsonPath("$.reservedBy[0].userId").value(resident1.toString()))
                 .andExpect(jsonPath("$.approvedBy.userId").value(staff.toString()));
+
+        // After accept(), leftover RESERVED entry is hidden for staff (statuses=RESERVED is empty)
+        mockMvc.perform(get(API_URL + "/room/211")
+                        .with(authAs(staff, Role.STAFF))
+                        .param("date", DATE_1.toString())
+                        .param("statuses", "RESERVED"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(0)));
+
+        // After accept(), resident2 no longer sees slot 0 (neither in all statuses nor in statuses=RESERVED)
+        mockMvc.perform(get(API_URL + "/room/211")
+                        .with(authAs(resident2, Role.RESIDENT))
+                        .param("date", DATE_1.toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(7)))
+                .andExpect(jsonPath("$[0].slotNumber").value(1))
+                .andExpect(jsonPath("$[0].status").value("OPEN"));
+
+        mockMvc.perform(get(API_URL + "/room/211")
+                        .with(authAs(resident2, Role.RESIDENT))
+                        .param("date", DATE_1.toString())
+                        .param("statuses", "RESERVED"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(0)));
 
         // Query all rooms for a single date and multiple dates
         mockMvc.perform(get(API_URL + "/rooms")

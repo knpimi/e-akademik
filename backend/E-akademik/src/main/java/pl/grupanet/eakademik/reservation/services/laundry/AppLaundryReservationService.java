@@ -184,18 +184,15 @@ class AppLaundryReservationService implements LaundryReservationService {
                 continue;
             }
 
-            // 3. Otherwise there are 1+ RESERVED entries -> group visible owners into a single slot
-            List<TermSnapshot> visibleForSlot = slotSnapshots.stream()
-                    .filter(s -> statuses.contains(s.status()) && isVisibleForUser(s, finderUUID,
-                            userData.isStaff()))
-                    .toList();
-            if (!visibleForSlot.isEmpty()) {
-                List<ResidentId> owners = visibleForSlot.stream()
+            // 3. Otherwise there are 1+ RESERVED entries -> show slot as RESERVED with only visible owners
+            if (statuses.contains(ReservationStatus.RESERVED)) {
+                List<ResidentId> owners = slotSnapshots.stream()
+                        .filter(s -> isVisibleForUser(s, finderUUID, userData.isStaff()))
                         .map(TermSnapshot::ownerId)
                         .filter(Objects::nonNull)
                         .distinct()
                         .toList();
-                resolvedSlots.add(new ResolvedSlot(visibleForSlot.getFirst(), owners));
+                resolvedSlots.add(new ResolvedSlot(slotSnapshots.getFirst(), owners));
             }
         }
 
