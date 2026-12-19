@@ -7,6 +7,7 @@ import org.commons.SlotNumber;
 import org.commons.time.TimeSlot;
 import org.commons.users.ResidentId;
 import org.commons.users.StaffId;
+import org.springframework.security.access.AccessDeniedException;
 import pl.grupanet.eakademik.dormitory.DormitorySpecification;
 import pl.grupanet.eakademik.dormitory.repositories.DormitoryRepository;
 import pl.grupanet.eakademik.dormitory.slots.SlotsCalculator;
@@ -267,6 +268,7 @@ class AppLaundryReservationService implements LaundryReservationService {
                 residentUUID, reservationDate, roomToReserveId, slotNumberId
         );
         StaffDto staffDto = userProfileRepository.findByStaffId(new StaffId(staffUUID));
+        validateStaffDormitoryAccess(staffDto, context.reservationId().dormitoryId());
 
         TermSnapshot termSnapshot = laundryReservationRepository.accept(
                 context.reservationId(),
@@ -285,6 +287,7 @@ class AppLaundryReservationService implements LaundryReservationService {
                 residentUUID, reservationDate, roomToReserveId, slotNumberId
         );
         StaffDto staffDto = userProfileRepository.findByStaffId(new StaffId(staffUUID));
+        validateStaffDormitoryAccess(staffDto, context.reservationId().dormitoryId());
 
         TermSnapshot termSnapshot = laundryReservationRepository.cancelByStaff(
                 context.reservationId(),
@@ -294,6 +297,12 @@ class AppLaundryReservationService implements LaundryReservationService {
         );
 
         return toDto(termSnapshot, context.timeSlot(), List.of(context.residentDto()), staffDto);
+    }
+
+    private void validateStaffDormitoryAccess(StaffDto staffDto, DormitoryId reservationDormitoryId) {
+        if (!staffDto.dormitoryId().equals(reservationDormitoryId)) {
+            throw new AccessDeniedException("Staff member does not belong to the reservation's dormitory");
+        }
     }
 
     @Override

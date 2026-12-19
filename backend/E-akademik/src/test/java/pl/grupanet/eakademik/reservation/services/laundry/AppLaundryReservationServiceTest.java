@@ -14,6 +14,7 @@ import org.mockito.Answers;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.access.AccessDeniedException;
 import pl.grupanet.eakademik.dormitory.DormitorySpecification;
 import pl.grupanet.eakademik.dormitory.repositories.DormitoryRepository;
 import pl.grupanet.eakademik.dormitory.slots.SlotsCalculator;
@@ -39,6 +40,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -228,6 +230,62 @@ class AppLaundryReservationServiceTest {
 
         assertThat(result.approvedBy()).isEqualTo(staffDto.toCommonDto());
         verify(laundryReservationRepository).cancelByStaff(reservationId, residentDto.id(), staffDto.id(), dateTime.toLocalDate());
+    }
+
+    @Test
+    void shouldThrowAccessDeniedWhenAcceptingReservationFromDifferentDormitory() {
+        UUID residentUuid = UUID.randomUUID();
+        UUID staffUuid = UUID.randomUUID();
+        DormitoryId residentDormitoryId = new DormitoryId(UniversityNames.values()[0], new Name("DS1"));
+        DormitoryId otherDormitoryId = new DormitoryId(UniversityNames.values()[0], new Name("DS2"));
+        ResidentId residentId = new ResidentId(residentUuid);
+        StaffId staffId = new StaffId(staffUuid);
+        ResidentDto residentDto = createResidentDto(residentId, residentDormitoryId);
+        StaffDto staffDto = createStaffDto(staffId, otherDormitoryId);
+        RoomNumber roomNumber = new RoomNumber("101A");
+        SlotNumber slotNumber = new SlotNumber(2);
+        ReservationId reservationId = new ReservationId(residentDormitoryId, roomNumber, slotNumber);
+        TimeSlot timeSlot = new TimeSlot(LocalTime.of(12, 0), LocalTime.of(14, 0));
+        LocalDateTime dateTime = LocalDateTime.of(2026, 11, 21, 12, 0);
+
+        ReservationContextDto contextDto = new ReservationContextDto(residentDto, reservationId, timeSlot);
+
+        when(reservationContext.prepareContext(residentUuid, dateTime, "101A", 2)).thenReturn(contextDto);
+        when(userProfileRepository.findByStaffId(staffId)).thenReturn(staffDto);
+
+        assertThatThrownBy(() -> service.accept(residentUuid, staffUuid, dateTime, "101A", 2))
+                .isInstanceOf(AccessDeniedException.class)
+                .hasMessageContaining("dormitory");
+
+        verifyNoInteractions(laundryReservationRepository);
+    }
+
+    @Test
+    void shouldThrowAccessDeniedWhenCancellingReservationFromDifferentDormitory() {
+        UUID residentUuid = UUID.randomUUID();
+        UUID staffUuid = UUID.randomUUID();
+        DormitoryId residentDormitoryId = new DormitoryId(UniversityNames.values()[0], new Name("DS1"));
+        DormitoryId otherDormitoryId = new DormitoryId(UniversityNames.values()[0], new Name("DS2"));
+        ResidentId residentId = new ResidentId(residentUuid);
+        StaffId staffId = new StaffId(staffUuid);
+        ResidentDto residentDto = createResidentDto(residentId, residentDormitoryId);
+        StaffDto staffDto = createStaffDto(staffId, otherDormitoryId);
+        RoomNumber roomNumber = new RoomNumber("101A");
+        SlotNumber slotNumber = new SlotNumber(1);
+        ReservationId reservationId = new ReservationId(residentDormitoryId, roomNumber, slotNumber);
+        TimeSlot timeSlot = new TimeSlot(LocalTime.of(10, 0), LocalTime.of(12, 0));
+        LocalDateTime dateTime = LocalDateTime.of(2026, 11, 21, 10, 0);
+
+        ReservationContextDto contextDto = new ReservationContextDto(residentDto, reservationId, timeSlot);
+
+        when(reservationContext.prepareContext(residentUuid, dateTime, "101A", 1)).thenReturn(contextDto);
+        when(userProfileRepository.findByStaffId(staffId)).thenReturn(staffDto);
+
+        assertThatThrownBy(() -> service.cancelByStaff(residentUuid, staffUuid, dateTime, "101A", 1))
+                .isInstanceOf(AccessDeniedException.class)
+                .hasMessageContaining("dormitory");
+
+        verifyNoInteractions(laundryReservationRepository);
     }
 
     @Test
