@@ -7,5 +7,6 @@ import java.util.List;
 
 public interface DormitoryRepository {
     DormitorySpecification get(DormitoryId dormitoryId);
+
     List<DormitoryId> getAllId();
 }

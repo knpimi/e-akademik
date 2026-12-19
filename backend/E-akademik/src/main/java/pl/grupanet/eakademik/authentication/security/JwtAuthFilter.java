@@ -41,10 +41,10 @@ class JwtAuthFilter extends OncePerRequestFilter {
                 Email email = tokenService.extractEmail(authorizationToken);
                 UserId userId = tokenService.extractUserId(authorizationToken);
 
-                if(email != null && userId != null) {
+                if (email != null && userId != null) {
                     UserDetails user = userDetailsService.loadUserByUsername(email.toString());
 
-                    if(tokenService.isTokenValid(authorizationToken, email)) {
+                    if (tokenService.isTokenValid(authorizationToken, email)) {
                         SecurityContextHolder.getContext().setAuthentication(
                                 new UsernamePasswordAuthenticationToken(userId, null, user.getAuthorities())
                         );
@@ -62,15 +62,15 @@ class JwtAuthFilter extends OncePerRequestFilter {
         String authHeader = request.getHeader(HttpHeaders.AUTHORIZATION);
         String authorizationToken = null;
 
-        if(authHeader != null &&  authHeader.startsWith("Bearer ")) {
+        if (authHeader != null && authHeader.startsWith("Bearer ")) {
             String normalizedToken = authHeader.substring(7).trim();
-            if(!normalizedToken.isBlank()) {
+            if (!normalizedToken.isBlank()) {
                 return normalizedToken;
             }
         }
         Cookie[] cookies = request.getCookies();
 
-        if(cookies != null) {
+        if (cookies != null) {
             for (Cookie cookie : cookies) {
                 if (Objects.equals(cookie.getName(), "jwt_token")) {
                     authorizationToken = cookie.getValue();
