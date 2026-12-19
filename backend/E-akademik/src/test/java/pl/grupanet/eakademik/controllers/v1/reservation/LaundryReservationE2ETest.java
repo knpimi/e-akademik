@@ -24,11 +24,14 @@ import pl.grupanet.eakademik.reservation.dto.ReservationStatus;
 import pl.grupanet.eakademik.reservation.services.dto.ReservationByDateDTO;
 import pl.grupanet.eakademik.reservation.services.dto.ReservationByRoomsDTO;
 import pl.grupanet.eakademik.reservation.services.dto.ReservationDTO;
+import pl.grupanet.eakademik.user.dto.ResidentIdDto;
 
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -108,7 +111,7 @@ class LaundryReservationE2ETest {
         HttpHeaders resident1Headers = loginAsBearer("resident1.res.e2e@example.com", "residentpass123");
         HttpHeaders resident2Headers = loginAsCookie("resident2.res.e2e@example.com", "residentpass123");
 
-        // 3. Initially no active reservations exist in room 211
+        // 3. Initially all 8 slots in room 211 are OPEN with empty reservedBy lists
         ResponseEntity<List<ReservationDTO>> initialRoom = restTemplate.exchange(
                 RESERVATION_API_URL + "/room/211?date={date}",
                 HttpMethod.GET,
@@ -119,11 +122,12 @@ class LaundryReservationE2ETest {
         );
         assertEquals(HttpStatus.OK, initialRoom.getStatusCode());
         assertNotNull(initialRoom.getBody());
-        assertTrue(initialRoom.getBody().isEmpty());
+        assertEquals(8, initialRoom.getBody().size());
+        assertTrue(initialRoom.getBody().stream()
+                .allMatch(r -> r.status() == ReservationStatus.OPEN && r.reservedBy().isEmpty()));
 
-        // 4. RESIDENT 1 (Bearer) reserves slot 0 and RESIDENT 2 (Cookie) reserves slot 1
+        // 4. Both RESIDENT 1 (Bearer) and RESIDENT 2 (Cookie) reserve the SAME slot 0
         LaundryReservationRequest reserveSlot0 = new LaundryReservationRequest(DATE_1, "211", 0);
-        LaundryReservationRequest reserveSlot1 = new LaundryReservationRequest(DATE_1, "211", 1);
 
         ResponseEntity<ReservationDTO> res1Reserve = restTemplate.exchange(
                 RESERVATION_API_URL,
@@ -134,17 +138,19 @@ class LaundryReservationE2ETest {
         assertEquals(HttpStatus.CREATED, res1Reserve.getStatusCode());
         assertNotNull(res1Reserve.getBody());
         assertEquals(ReservationStatus.RESERVED, res1Reserve.getBody().status());
-        assertEquals(resident1Id, res1Reserve.getBody().reservedBy().userId());
+        assertEquals(1, res1Reserve.getBody().reservedBy().size());
+        assertEquals(resident1Id, res1Reserve.getBody().reservedBy().getFirst().userId());
 
         ResponseEntity<ReservationDTO> res2Reserve = restTemplate.exchange(
                 RESERVATION_API_URL,
                 HttpMethod.POST,
-                new HttpEntity<>(reserveSlot1, resident2Headers),
+                new HttpEntity<>(reserveSlot0, resident2Headers),
                 ReservationDTO.class
         );
         assertEquals(HttpStatus.CREATED, res2Reserve.getStatusCode());
         assertNotNull(res2Reserve.getBody());
-        assertEquals(resident2Id, res2Reserve.getBody().reservedBy().userId());
+        assertEquals(1, res2Reserve.getBody().reservedBy().size());
+        assertEquals(resident2Id, res2Reserve.getBody().reservedBy().getFirst().userId());
 
         // 5. Role enforcement: RESIDENT cannot accept; STAFF cannot reserve
         ResponseEntity<String> residentTriesAccept = restTemplate.exchange(
@@ -163,7 +169,7 @@ class LaundryReservationE2ETest {
         );
         assertEquals(HttpStatus.FORBIDDEN, staffTriesReserve.getStatusCode());
 
-        // 6. RESIDENT 1 sees only own reservation; STAFF sees both across rooms and dates
+        // 6. RESIDENT 1 sees 8 slots with only themselves in slot 0; STAFF sees 1 slot 0 with BOTH residents
         ResponseEntity<List<ReservationDTO>> resident1View = restTemplate.exchange(
                 RESERVATION_API_URL + "/room/211?date={date}",
                 HttpMethod.GET,
@@ -174,8 +180,9 @@ class LaundryReservationE2ETest {
         );
         assertEquals(HttpStatus.OK, resident1View.getStatusCode());
         assertNotNull(resident1View.getBody());
-        assertEquals(1, resident1View.getBody().size());
-        assertEquals(0, resident1View.getBody().getFirst().slotNumber());
+        assertEquals(8, resident1View.getBody().size());
+        assertEquals(1, resident1View.getBody().getFirst().reservedBy().size());
+        assertEquals(resident1Id, resident1View.getBody().getFirst().reservedBy().getFirst().userId());
 
         ResponseEntity<ReservationByRoomsDTO> staffRooms = restTemplate.exchange(
                 RESERVATION_API_URL + "/rooms?date={date}&statuses=RESERVED",
@@ -186,7 +193,12 @@ class LaundryReservationE2ETest {
         );
         assertEquals(HttpStatus.OK, staffRooms.getStatusCode());
         assertNotNull(staffRooms.getBody());
-        assertEquals(2, staffRooms.getBody().rooms().get("211").size());
+        List<ReservationDTO> room211Reserved = staffRooms.getBody().rooms().get("211");
+        assertEquals(1, room211Reserved.size());
+        Set<UUID> waitingResidentIds = room211Reserved.getFirst().reservedBy().stream()
+                .map(ResidentIdDto::userId)
+                .collect(Collectors.toSet());
+        assertEquals(Set.of(resident1Id, resident2Id), waitingResidentIds);
 
         ResponseEntity<ReservationByDateDTO> staffDates = restTemplate.exchange(
                 RESERVATION_API_URL + "?dates={d1}&dates={d2}&statuses=RESERVED",
@@ -198,10 +210,10 @@ class LaundryReservationE2ETest {
         );
         assertEquals(HttpStatus.OK, staffDates.getStatusCode());
         assertNotNull(staffDates.getBody());
-        assertEquals(2, staffDates.getBody().dates().get(DATE_1).rooms().get("211").size());
+        assertEquals(1, staffDates.getBody().dates().get(DATE_1).rooms().get("211").size());
         assertTrue(staffDates.getBody().dates().get(DATE_2).rooms().get("211").isEmpty());
 
-        // 7. STAFF accepts RESIDENT 1's reservation
+        // 7. STAFF accepts RESIDENT 1's reservation -> slot 0 becomes ACCEPTED with only resident1
         ResponseEntity<ReservationDTO> accepted = restTemplate.exchange(
                 RESERVATION_API_URL + "/accept",
                 HttpMethod.POST,
@@ -211,11 +223,13 @@ class LaundryReservationE2ETest {
         assertEquals(HttpStatus.OK, accepted.getStatusCode());
         assertNotNull(accepted.getBody());
         assertEquals(ReservationStatus.ACCEPTED, accepted.getBody().status());
+        assertEquals(1, accepted.getBody().reservedBy().size());
+        assertEquals(resident1Id, accepted.getBody().reservedBy().getFirst().userId());
         assertNotNull(accepted.getBody().approvedBy());
 
-        // 8. RESIDENT 2 cancels own reservation; STAFF cancels RESIDENT 1's accepted reservation
+        // 8. RESIDENT 2 cancels own reservation on slot 0; STAFF cancels RESIDENT 1's accepted reservation
         ResponseEntity<ReservationDTO> res2Cancel = restTemplate.exchange(
-                RESERVATION_API_URL + "?date={date}&roomNumber=211&slotNumber=1",
+                RESERVATION_API_URL + "?date={date}&roomNumber=211&slotNumber=0",
                 HttpMethod.DELETE,
                 new HttpEntity<>(resident2Headers),
                 ReservationDTO.class,
@@ -237,9 +251,9 @@ class LaundryReservationE2ETest {
         assertNotNull(staffCancel.getBody());
         assertEquals(ReservationStatus.OPEN, staffCancel.getBody().status());
 
-        // 9. No active reservations remain in room 211
+        // 9. All 8 slots are OPEN again when querying statuses=OPEN
         ResponseEntity<List<ReservationDTO>> afterCancel = restTemplate.exchange(
-                RESERVATION_API_URL + "/room/211?date={date}",
+                RESERVATION_API_URL + "/room/211?date={date}&statuses=OPEN",
                 HttpMethod.GET,
                 new HttpEntity<>(resident1Headers),
                 new ParameterizedTypeReference<>() {
@@ -248,7 +262,7 @@ class LaundryReservationE2ETest {
         );
         assertEquals(HttpStatus.OK, afterCancel.getStatusCode());
         assertNotNull(afterCancel.getBody());
-        assertTrue(afterCancel.getBody().isEmpty());
+        assertEquals(8, afterCancel.getBody().size());
     }
 
     private HttpHeaders loginAsBearer(String email, String password) {
