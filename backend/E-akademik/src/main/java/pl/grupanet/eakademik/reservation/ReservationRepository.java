@@ -16,17 +16,21 @@ interface ReservationRepository {
                                                   List<SlotNumber> slotNumbers,
                                                   List<ReservationStatus> statuses,
                                                   List<LocalDate> dates);
+
     TermSnapshot reserve(@NonNull final ReservationId id,
                          @NonNull final ResidentId residentId,
                          @NonNull final LocalDate reservationDate);
+
     TermSnapshot accept(@NonNull final ReservationId id,
                         @NonNull final ResidentId residentId,
                         @NonNull final StaffId staffId,
                         @NonNull final LocalDate reservationDate);
+
     TermSnapshot cancelByStaff(@NonNull final ReservationId id,
                                @NonNull final ResidentId residentId,
                                @NonNull final StaffId staffId,
                                @NonNull final LocalDate reservationDate);
+
     TermSnapshot cancelByOwner(@NonNull final ReservationId id,
                                @NonNull final ResidentId residentId,
                                @NonNull final LocalDate reservationDate);

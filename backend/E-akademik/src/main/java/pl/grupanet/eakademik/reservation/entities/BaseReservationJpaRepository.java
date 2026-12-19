@@ -19,13 +19,13 @@ public interface BaseReservationJpaRepository<E extends BaseReservationEntity>
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
-    SELECT r FROM #{#entityName} r
-    WHERE r.id.universityName = :uni
-      AND r.id.dormitoryName = :dorm
-      AND r.id.roomNumber = :room
-      AND r.id.slotNumber = :slot
-      AND r.id.reservationDate = :date
-""")
+                SELECT r FROM #{#entityName} r
+                WHERE r.id.universityName = :uni
+                  AND r.id.dormitoryName = :dorm
+                  AND r.id.roomNumber = :room
+                  AND r.id.slotNumber = :slot
+                  AND r.id.reservationDate = :date
+            """)
     List<E> findAllForSlotWithLock(
             @Param("uni") UniversityNames uni,
             @Param("dorm") String dorm,

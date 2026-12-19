@@ -17,12 +17,12 @@ class AppDormitoryRepository implements DormitoryRepository {
             throw new IllegalArgumentException(dormitoryId + " is exists");
 
         dormitorySpecifications.put(dormitoryId, dormitorySpecification);
-        if(!dormitoryIds.contains(dormitoryId)) dormitoryIds.add(dormitoryId);
+        if (!dormitoryIds.contains(dormitoryId)) dormitoryIds.add(dormitoryId);
     }
 
     public DormitorySpecification get(DormitoryId dormitoryId) {
         DormitorySpecification specification = dormitorySpecifications.get(dormitoryId);
-        if(specification == null) throw new IllegalArgumentException(dormitoryId + " is not exists");
+        if (specification == null) throw new IllegalArgumentException(dormitoryId + " is not exists");
         return specification;
     }
 
