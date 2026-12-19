@@ -9,7 +9,9 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
-import org.commons.*;
+import org.commons.DormitoryId;
+import org.commons.Name;
+import org.commons.RoomNumber;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -22,10 +24,13 @@ import pl.grupanet.eakademik.authentication.CookieService;
 import pl.grupanet.eakademik.authentication.Email;
 import pl.grupanet.eakademik.authentication.Password;
 import pl.grupanet.eakademik.dormitory.spec.pk.UniversityNames;
-import pl.grupanet.eakademik.register.*;
+import pl.grupanet.eakademik.register.RegisterResidentRequest;
+import pl.grupanet.eakademik.register.RegisterStaffRequest;
+import pl.grupanet.eakademik.register.RegistrationRequest;
+import pl.grupanet.eakademik.register.UserRegistrationService;
 
 @RestController
-@RequestMapping( "auth")
+@RequestMapping("auth")
 @RequiredArgsConstructor
 @Tag(name = "Authentication", description = "User registration, login, and JWT cookie session management")
 class AuthController {
@@ -125,7 +130,8 @@ class AuthController {
         return ResponseEntity.status(HttpStatus.NO_CONTENT).build();
     }
 
-    private record RegistrationData(Email email, Password password, Name name, Name surname, DormitoryId dormitoryId) {}
+    private record RegistrationData(Email email, Password password, Name name, Name surname, DormitoryId dormitoryId) {
+    }
 
     private RegistrationData returnRegistrationData(RegistrationRequest registrationRequest) {
         Email email = new Email(registrationRequest.email());
@@ -133,7 +139,7 @@ class AuthController {
         Name name = new Name(registrationRequest.name());
         Name surname = new Name(registrationRequest.surname());
         UniversityNames universityName = registrationRequest.universityName();
-        Name dormitoryName =  new Name(registrationRequest.dormitoryName());
+        Name dormitoryName = new Name(registrationRequest.dormitoryName());
         DormitoryId dormitoryId = new DormitoryId(universityName, dormitoryName);
 
         return new RegistrationData(email, password, name, surname, dormitoryId);

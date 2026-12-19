@@ -1,9 +1,11 @@
 package pl.grupanet.eakademik.register;
 
-import org.commons.*;
+import lombok.NonNull;
+import org.commons.DormitoryId;
+import org.commons.Name;
+import org.commons.RoomNumber;
 import org.commons.users.ResidentId;
 import org.commons.users.StaffId;
-import lombok.NonNull;
 import org.springframework.transaction.annotation.Transactional;
 import pl.grupanet.eakademik.authentication.AuthService;
 import pl.grupanet.eakademik.authentication.Email;

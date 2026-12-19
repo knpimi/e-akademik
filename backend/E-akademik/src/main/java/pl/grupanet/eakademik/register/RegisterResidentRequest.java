@@ -25,4 +25,5 @@ public record RegisterResidentRequest(
 
         @Schema(description = "Account password", example = "SecretPassword123!", requiredMode = Schema.RequiredMode.REQUIRED)
         String password
-) implements RegistrationRequest {}
+) implements RegistrationRequest {
+}

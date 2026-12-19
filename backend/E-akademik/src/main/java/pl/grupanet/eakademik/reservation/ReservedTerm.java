@@ -31,7 +31,6 @@ class ReservedTerm extends Term {
     }
 
 
-
     @Override
     protected TermSnapshot toDto() {
         return new TermSnapshot(

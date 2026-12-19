@@ -19,7 +19,7 @@ class AppUserRepository implements UserRepository {
         UserEntity entity = UserEntity.builder()
                 .id(UUID.fromString(user.id().toString()))
                 .email(user.email().toString())
-                .password( user.passwordHash())
+                .password(user.passwordHash())
                 .role(user.role())
                 .build();
 
