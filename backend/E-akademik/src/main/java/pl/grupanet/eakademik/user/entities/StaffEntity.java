@@ -7,5 +7,5 @@ import lombok.NoArgsConstructor;
 @Entity
 @Table(name = "staff")
 @NoArgsConstructor
-public class StaffEntity extends BaseUserEntity{
+public class StaffEntity extends BaseUserEntity {
 }

@@ -17,7 +17,10 @@ import pl.grupanet.eakademik.user.entities.ResidentJpaRepository;
 import pl.grupanet.eakademik.user.entities.StaffEntity;
 import pl.grupanet.eakademik.user.entities.StaffJpaRepository;
 
-import java.util.*;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 class AppUserProfileRepository implements UserProfileRepository {
     private final StaffJpaRepository staffRepository;
@@ -78,7 +81,8 @@ class AppUserProfileRepository implements UserProfileRepository {
     @Override
     public ResidentDto registerResident(@NonNull ResidentDto residentDto) {
         dormitoryRepository.get(residentDto.dormitoryId());
-        if(residentRepository.existsById(residentDto.id().getIdAsUUID())) throw new IllegalArgumentException("Resident already exists");
+        if (residentRepository.existsById(residentDto.id().getIdAsUUID()))
+            throw new IllegalArgumentException("Resident already exists");
         ResidentEntity createdResident = residentRepository.save(mapDtoToEntity(residentDto));
         return mapEntityToDto(createdResident);
     }
@@ -87,7 +91,8 @@ class AppUserProfileRepository implements UserProfileRepository {
     @Override
     public StaffDto registerStaff(@NonNull StaffDto staffDto) {
         dormitoryRepository.get(staffDto.dormitoryId());
-        if(staffRepository.existsById(staffDto.id().getIdAsUUID())) throw new IllegalArgumentException("Staff already exists");
+        if (staffRepository.existsById(staffDto.id().getIdAsUUID()))
+            throw new IllegalArgumentException("Staff already exists");
         StaffEntity createdStaff = staffRepository.save(mapDtoToEntity(staffDto));
         return mapEntityToDto(createdStaff);
     }
@@ -96,7 +101,8 @@ class AppUserProfileRepository implements UserProfileRepository {
     @Override
     public ResidentDto updateResident(@NonNull ResidentDto residentDto) {
         dormitoryRepository.get(residentDto.dormitoryId());
-        if(!residentRepository.existsById(residentDto.id().getIdAsUUID())) throw new IllegalArgumentException("Resident not found");
+        if (!residentRepository.existsById(residentDto.id().getIdAsUUID()))
+            throw new IllegalArgumentException("Resident not found");
         ResidentEntity updatedResident = residentRepository.save(mapDtoToEntity(residentDto));
         return mapEntityToDto(updatedResident);
     }
@@ -105,7 +111,8 @@ class AppUserProfileRepository implements UserProfileRepository {
     @Override
     public StaffDto updateStaff(@NonNull StaffDto staffDto) {
         dormitoryRepository.get(staffDto.dormitoryId());
-        if(!staffRepository.existsById(staffDto.id().getIdAsUUID())) throw new IllegalArgumentException("Staff not found");
+        if (!staffRepository.existsById(staffDto.id().getIdAsUUID()))
+            throw new IllegalArgumentException("Staff not found");
         StaffEntity updatedStaff = staffRepository.save(mapDtoToEntity(staffDto));
         return mapEntityToDto(updatedStaff);
     }
@@ -148,13 +155,13 @@ class AppUserProfileRepository implements UserProfileRepository {
     }
 
     private StaffEntity mapDtoToEntity(StaffDto staffDto) {
-        StaffEntity staff =  new StaffEntity();
+        StaffEntity staff = new StaffEntity();
         staff.setId(staffDto.id().getIdAsUUID());
         staff.setName(staffDto.name().toString());
         staff.setSurname(staffDto.surname().toString());
         staff.setUniversityName(staffDto.dormitoryId().getUniversityName());
         staff.setDormitoryName(staffDto.dormitoryId().getDormitoryName().toString());
 
-        return  staff;
+        return staff;
     }
 }

@@ -41,6 +41,9 @@ class ReservationContext {
                 .getCalculatorByRoomName(roomNumber)
                 .choose(reservationDate);
         TimeSlot timeSlot = slotsCalculator.calculateSlotHoursById(slotNumber);
+        if (timeSlot == null) {
+            throw new IllegalArgumentException("No slots available for the selected date");
+        }
 
         ReservationId reservationId = new ReservationId(residentDto.dormitoryId(), roomNumber, slotNumber);
 
