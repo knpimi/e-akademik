@@ -1,13 +1,22 @@
 import { create } from "zustand";
 import { queryClient } from "../../lib/query-client-provider";
-import { getUserIdFromJwt, isJwtExpired, jwtExpiryMs } from "./jwt";
+import {
+  getRoleFromJwt,
+  getUserIdFromJwt,
+  isJwtExpired,
+  jwtExpiryMs,
+} from "./jwt";
 import { clearToken, getTokenSync, saveToken } from "./user-session";
 
 function readStoredToken(): string | null {
   const stored = getTokenSync();
   if (!stored) return null;
 
-  if (isJwtExpired(stored) || getUserIdFromJwt(stored) === null) {
+  if (
+    isJwtExpired(stored) ||
+    getUserIdFromJwt(stored) === null ||
+    getRoleFromJwt(stored) !== "RESIDENT"
+  ) {
     void clearToken();
     return null;
   }

@@ -31,6 +31,13 @@ function RootStack() {
           }}
         />
       </Stack.Protected>
+
+      <Stack.Screen
+        name="wrong-role"
+        options={{
+          headerShown: false,
+        }}
+      />
     </Stack>
   );
 }
