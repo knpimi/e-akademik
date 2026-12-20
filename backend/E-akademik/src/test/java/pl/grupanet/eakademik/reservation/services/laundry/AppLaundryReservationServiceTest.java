@@ -155,7 +155,7 @@ class AppLaundryReservationServiceTest {
         assertThat(result.timeSlot()).isEqualTo(timeSlot);
         assertThat(result.slotNumber()).isEqualTo(1);
         assertThat(result.status()).isEqualTo(expectedStatus);
-        assertThat(result.reservedBy()).isEqualTo(residentDto.toCommonDto());
+        assertThat(result.reservedBy()).containsExactly(residentDto.toCommonDto());
         assertThat(result.approvedBy()).isNull();
 
         InOrder inOrder = inOrder(reservationContext, laundryReservationRepository);
@@ -193,7 +193,7 @@ class AppLaundryReservationServiceTest {
 
         assertThat(result.reservedRoomNumber()).isEqualTo(roomNumber.toString());
         assertThat(result.slotNumber()).isEqualTo(2);
-        assertThat(result.reservedBy()).isEqualTo(residentDto.toCommonDto());
+        assertThat(result.reservedBy()).containsExactly(residentDto.toCommonDto());
         assertThat(result.approvedBy()).isEqualTo(staffDto.toCommonDto());
 
         InOrder inOrder = inOrder(reservationContext, userProfileRepository, laundryReservationRepository);
@@ -282,6 +282,7 @@ class AppLaundryReservationServiceTest {
         ReservationId resId2 = new ReservationId(dormitoryId, roomNumber, slot2);
 
         ReservationStatus occupiedStatus = ReservationStatus.RESERVED;
+        List<ReservationStatus> persistedStatuses = List.of(ReservationStatus.RESERVED, ReservationStatus.ACCEPTED);
         TermSnapshot snap1 = createTermSnapshot(resId1, finderId, null, occupiedStatus, date);
         TermSnapshot snap2 = createTermSnapshot(resId2, otherResidentId, null, occupiedStatus, date);
 
@@ -294,13 +295,19 @@ class AppLaundryReservationServiceTest {
         when(slotsCalculator.calculateSlotHoursById(any())).thenReturn(new TimeSlot(LocalTime.of(10, 0), LocalTime.of(12, 0)));
 
         when(laundryReservationRepository.findAllTermsForSlotAndDate(
-                dormitoryId, List.of(slot1, slot2, slot3), List.of(ReservationStatus.RESERVED, ReservationStatus.ACCEPTED), List.of(date)
+                dormitoryId, List.of(slot1, slot2, slot3), persistedStatuses, List.of(date)
         )).thenReturn(List.of(snap1, snap2));
 
         List<ReservationDTO> results = service.findReservations(finderUuid, dateTime, "101A", allStatuses);
 
-        assertThat(results).hasSize(2);
-        assertThat(results).extracting(ReservationDTO::slotNumber).containsExactly(1, 3);
+        assertThat(results).hasSize(3);
+        assertThat(results).extracting(ReservationDTO::slotNumber).containsExactly(1, 2, 3);
+        assertThat(results.get(0).status()).isEqualTo(ReservationStatus.RESERVED);
+        assertThat(results.get(0).reservedBy()).containsExactly(finderDto.toCommonDto());
+        assertThat(results.get(1).status()).isEqualTo(ReservationStatus.RESERVED);
+        assertThat(results.get(1).reservedBy()).isEmpty();
+        assertThat(results.get(2).status()).isEqualTo(ReservationStatus.OPEN);
+        assertThat(results.get(2).reservedBy()).isEmpty();
         verify(userProfileRepository).findByResidentIds(List.of(finderId));
         verify(userProfileRepository, never()).findByResidentId(otherResidentId);
         verifyNoMoreInteractions(userProfileRepository);
@@ -327,6 +334,7 @@ class AppLaundryReservationServiceTest {
         LocalDateTime dateTime = LocalDateTime.of(2026, 11, 21, 10, 0);
         LocalDate date = dateTime.toLocalDate();
         List<ReservationStatus> allStatuses = List.of(ReservationStatus.values());
+        List<ReservationStatus> persistedStatuses = List.of(ReservationStatus.RESERVED, ReservationStatus.ACCEPTED);
 
         ReservationStatus occupiedStatus = ReservationStatus.RESERVED;
         TermSnapshot snap1 = createTermSnapshot(new ReservationId(dormitoryId, roomNumber, slot1), resident1Id, staffId, occupiedStatus, date);
@@ -347,7 +355,7 @@ class AppLaundryReservationServiceTest {
         when(slotsCalculator.calculateSlotHoursById(any())).thenReturn(new TimeSlot(LocalTime.of(10, 0), LocalTime.of(12, 0)));
 
         when(laundryReservationRepository.findAllTermsForSlotAndDate(
-                dormitoryId, List.of(slot1, slot2), List.of(ReservationStatus.RESERVED, ReservationStatus.ACCEPTED), List.of(date)
+                dormitoryId, List.of(slot1, slot2), persistedStatuses, List.of(date)
         )).thenReturn(List.of(snap1, snap2));
 
         List<ReservationDTO> results = service.findReservations(staffUuid, dateTime, "101A", allStatuses);
@@ -372,6 +380,7 @@ class AppLaundryReservationServiceTest {
         LocalDateTime day1 = LocalDateTime.of(2026, 11, 21, 10, 0);
         LocalDateTime day2 = LocalDateTime.of(2026, 11, 22, 10, 0);
         List<ReservationStatus> allStatuses = List.of(ReservationStatus.values());
+        List<ReservationStatus> persistedStatuses = List.of(ReservationStatus.RESERVED, ReservationStatus.ACCEPTED);
 
         when(userProfileRepository.findByResidentId(new ResidentId(staffUuid)))
                 .thenThrow(new IllegalStateException("Not a resident"));
@@ -382,9 +391,8 @@ class AppLaundryReservationServiceTest {
         when(slotsRoomSpecification.getCalculatorByRoomName(any()).choose(any())).thenReturn(slotsCalculator);
         when(slotsCalculator.generateSlotIds()).thenReturn(List.of(slot1));
         when(slotsCalculator.calculateSlotHoursById(slot1)).thenReturn(new TimeSlot(LocalTime.of(10, 0), LocalTime.of(12, 0)));
-        when(laundryReservationRepository.findAllTermsForSlotAndDate(
-                eq(dormitoryId), any(), eq(List.of(ReservationStatus.RESERVED, ReservationStatus.ACCEPTED)), any()
-        )).thenReturn(List.of());
+        when(laundryReservationRepository.findAllTermsForSlotAndDate(eq(dormitoryId), any(), eq(persistedStatuses), any()))
+                .thenReturn(List.of());
 
         ReservationByDateDTO result = service.findReservations(staffUuid, List.of(day1, day2), allStatuses);
 
@@ -415,6 +423,7 @@ class AppLaundryReservationServiceTest {
         LocalDateTime dateTime = LocalDateTime.of(2026, 11, 21, 10, 0);
         LocalDate date = dateTime.toLocalDate();
         List<ReservationStatus> allStatuses = List.of(ReservationStatus.values());
+        List<ReservationStatus> persistedStatuses = List.of(ReservationStatus.RESERVED, ReservationStatus.ACCEPTED);
 
         ReservationStatus occupiedStatus = ReservationStatus.RESERVED;
         TermSnapshot ownSnap = createTermSnapshot(new ReservationId(dormitoryId, room1, slot1), residentId, null, occupiedStatus, date);
@@ -428,9 +437,8 @@ class AppLaundryReservationServiceTest {
         when(slotsRoomSpecification.getCalculatorByRoomName(any()).choose(dateTime)).thenReturn(slotsCalculator);
         when(slotsCalculator.generateSlotIds()).thenReturn(List.of(slot1, slot2));
         when(slotsCalculator.calculateSlotHoursById(any())).thenReturn(new TimeSlot(LocalTime.of(10, 0), LocalTime.of(12, 0)));
-        when(laundryReservationRepository.findAllTermsForSlotAndDate(
-                eq(dormitoryId), any(), eq(List.of(ReservationStatus.RESERVED, ReservationStatus.ACCEPTED)), eq(List.of(date))
-        )).thenReturn(List.of(ownSnap, otherSnap));
+        when(laundryReservationRepository.findAllTermsForSlotAndDate(eq(dormitoryId), any(), eq(persistedStatuses), eq(List.of(date))))
+                .thenReturn(List.of(ownSnap, otherSnap));
 
         ReservationByRoomsDTO result = service.findReservations(residentUuid, dateTime, allStatuses);
 
@@ -440,12 +448,159 @@ class AppLaundryReservationServiceTest {
                 .containsExactly(1, 2);
         assertThat(result.rooms().get(room2.toString()))
                 .extracting(ReservationDTO::slotNumber)
-                .containsExactly(1);
+                .containsExactly(1, 2);
+        assertThat(result.rooms().get(room2.toString()).get(0).status()).isEqualTo(ReservationStatus.OPEN);
+        assertThat(result.rooms().get(room2.toString()).get(1).status()).isEqualTo(ReservationStatus.RESERVED);
+        assertThat(result.rooms().get(room2.toString()).get(1).reservedBy()).isEmpty();
 
         verify(userProfileRepository, times(1)).findByResidentId(residentId);
         verify(userProfileRepository, times(1)).findByResidentIds(List.of(residentId));
         verify(userProfileRepository, never()).findByResidentId(otherResidentId);
         verify(dormitoryRepository, times(1)).get(dormitoryId);
+    }
+
+    @Test
+    void shouldGroupMultipleResidentsIntoSingleSlotDtoForStaffAndFilterForEachResident() {
+        UUID staffUuid = UUID.randomUUID();
+        UUID resident1Uuid = UUID.randomUUID();
+        UUID resident2Uuid = UUID.randomUUID();
+        DormitoryId dormitoryId = createDormitoryId();
+        StaffId staffId = new StaffId(staffUuid);
+        ResidentId resident1Id = new ResidentId(resident1Uuid);
+        ResidentId resident2Id = new ResidentId(resident2Uuid);
+
+        StaffDto staffDto = createStaffDto(staffId, dormitoryId);
+        ResidentDto resident1Dto = createResidentDto(resident1Id, dormitoryId);
+        ResidentDto resident2Dto = createResidentDto(resident2Id, dormitoryId);
+
+        RoomNumber roomNumber = new RoomNumber("211");
+        SlotNumber slot0 = new SlotNumber(0);
+        SlotNumber slot1 = new SlotNumber(1);
+        LocalDateTime dateTime = LocalDateTime.of(2026, 12, 12, 0, 0);
+        LocalDate date = dateTime.toLocalDate();
+        List<ReservationStatus> persistedStatuses = List.of(ReservationStatus.RESERVED, ReservationStatus.ACCEPTED);
+
+        ReservationId sharedSlotId = new ReservationId(dormitoryId, roomNumber, slot0);
+        TermSnapshot snap1 = createTermSnapshot(sharedSlotId, resident1Id, null, ReservationStatus.RESERVED, date);
+        TermSnapshot snap2 = createTermSnapshot(sharedSlotId, resident2Id, null, ReservationStatus.RESERVED, date);
+
+        when(userProfileRepository.findByResidentId(new ResidentId(staffUuid)))
+                .thenThrow(new IllegalStateException("Not a resident"));
+        when(userProfileRepository.findByStaffId(staffId)).thenReturn(staffDto);
+        when(userProfileRepository.findByResidentId(resident1Id)).thenReturn(resident1Dto);
+        when(userProfileRepository.findByResidentId(resident2Id)).thenReturn(resident2Dto);
+        when(userProfileRepository.findByResidentIds(List.of(resident1Id, resident2Id)))
+                .thenReturn(Map.of(resident1Id, resident1Dto, resident2Id, resident2Dto));
+        when(userProfileRepository.findByResidentIds(List.of(resident1Id)))
+                .thenReturn(Map.of(resident1Id, resident1Dto));
+        when(userProfileRepository.findByResidentIds(List.of(resident2Id)))
+                .thenReturn(Map.of(resident2Id, resident2Dto));
+        when(dormitoryRepository.get(dormitoryId)).thenReturn(dormitorySpecification);
+        when(dormitorySpecification.slotsRoomSpecification().getCalculatorByRoomName(roomNumber).choose(dateTime))
+                .thenReturn(slotsCalculator);
+        when(slotsCalculator.generateSlotIds()).thenReturn(List.of(slot0, slot1));
+        when(slotsCalculator.calculateSlotHoursById(any())).thenReturn(new TimeSlot(LocalTime.of(7, 0), LocalTime.of(9, 0)));
+        when(laundryReservationRepository.findAllTermsForSlotAndDate(
+                dormitoryId, List.of(slot0, slot1), persistedStatuses, List.of(date)
+        )).thenReturn(List.of(snap1, snap2));
+
+        // Staff receives 1 DTO per slot (2 total), with both residents inside slot 0's reservedBy list
+        List<ReservationDTO> staffView = service.findReservations(
+                staffUuid, dateTime, "211", List.of(ReservationStatus.values())
+        );
+        assertThat(staffView).hasSize(2);
+        assertThat(staffView.get(0).slotNumber()).isEqualTo(0);
+        assertThat(staffView.get(0).status()).isEqualTo(ReservationStatus.RESERVED);
+        assertThat(staffView.get(0).reservedBy()).containsExactly(resident1Dto.toCommonDto(), resident2Dto.toCommonDto());
+        assertThat(staffView.get(1).slotNumber()).isEqualTo(1);
+        assertThat(staffView.get(1).status()).isEqualTo(ReservationStatus.OPEN);
+        assertThat(staffView.get(1).reservedBy()).isEmpty();
+
+        // Resident 1 sees only themselves in slot 0
+        List<ReservationDTO> resident1View = service.findReservations(
+                resident1Uuid, dateTime, "211", List.of(ReservationStatus.values())
+        );
+        assertThat(resident1View).hasSize(2);
+        assertThat(resident1View.get(0).reservedBy()).containsExactly(resident1Dto.toCommonDto());
+
+        // Resident 2 also sees only themselves in slot 0 (not lost!)
+        List<ReservationDTO> resident2View = service.findReservations(
+                resident2Uuid, dateTime, "211", List.of(ReservationStatus.values())
+        );
+        assertThat(resident2View).hasSize(2);
+        assertThat(resident2View.get(0).reservedBy()).containsExactly(resident2Dto.toCommonDto());
+
+        // OPEN-only query excludes occupied slot 0 and never sends OPEN to repository
+        List<ReservationDTO> openOnly = service.findReservations(
+                staffUuid, dateTime, "211", List.of(ReservationStatus.OPEN)
+        );
+        assertThat(openOnly).hasSize(1);
+        assertThat(openOnly.getFirst().slotNumber()).isEqualTo(1);
+        assertThat(openOnly.getFirst().status()).isEqualTo(ReservationStatus.OPEN);
+        assertThat(openOnly.getFirst().reservedBy()).isEmpty();
+    }
+
+    @Test
+    void shouldPreferAcceptedSnapshotOverLeftoverReservedSnapshotsForSameSlot() {
+        UUID staffUuid = UUID.randomUUID();
+        UUID resident1Uuid = UUID.randomUUID();
+        UUID resident2Uuid = UUID.randomUUID();
+        DormitoryId dormitoryId = createDormitoryId();
+        StaffId staffId = new StaffId(staffUuid);
+        ResidentId resident1Id = new ResidentId(resident1Uuid);
+        ResidentId resident2Id = new ResidentId(resident2Uuid);
+
+        StaffDto staffDto = createStaffDto(staffId, dormitoryId);
+        ResidentDto resident1Dto = createResidentDto(resident1Id, dormitoryId);
+        ResidentDto resident2Dto = createResidentDto(resident2Id, dormitoryId);
+
+        RoomNumber roomNumber = new RoomNumber("211");
+        SlotNumber slot0 = new SlotNumber(0);
+        LocalDateTime dateTime = LocalDateTime.of(2026, 12, 12, 0, 0);
+        LocalDate date = dateTime.toLocalDate();
+        List<ReservationStatus> persistedStatuses = List.of(ReservationStatus.RESERVED, ReservationStatus.ACCEPTED);
+
+        ReservationId slotId = new ReservationId(dormitoryId, roomNumber, slot0);
+        TermSnapshot acceptedSnap = createTermSnapshot(slotId, resident1Id, staffId, ReservationStatus.ACCEPTED, date);
+        TermSnapshot leftoverReservedSnap = createTermSnapshot(slotId, resident2Id, null, ReservationStatus.RESERVED, date);
+
+        when(userProfileRepository.findByResidentId(new ResidentId(staffUuid)))
+                .thenThrow(new IllegalStateException("Not a resident"));
+        when(userProfileRepository.findByStaffId(staffId)).thenReturn(staffDto);
+        when(userProfileRepository.findByResidentId(resident2Id)).thenReturn(resident2Dto);
+        when(userProfileRepository.findByResidentIds(List.of(resident1Id)))
+                .thenReturn(Map.of(resident1Id, resident1Dto));
+        when(userProfileRepository.findByStaffIds(List.of(staffId)))
+                .thenReturn(Map.of(staffId, staffDto));
+        when(dormitoryRepository.get(dormitoryId)).thenReturn(dormitorySpecification);
+        when(dormitorySpecification.slotsRoomSpecification().getCalculatorByRoomName(roomNumber).choose(dateTime))
+                .thenReturn(slotsCalculator);
+        when(slotsCalculator.generateSlotIds()).thenReturn(List.of(slot0));
+        when(slotsCalculator.calculateSlotHoursById(slot0)).thenReturn(new TimeSlot(LocalTime.of(7, 0), LocalTime.of(9, 0)));
+        when(laundryReservationRepository.findAllTermsForSlotAndDate(
+                dormitoryId, List.of(slot0), persistedStatuses, List.of(date)
+        )).thenReturn(List.of(leftoverReservedSnap, acceptedSnap));
+
+        // Staff sees ACCEPTED with only the accepted resident (resident1) and approvedBy = staff
+        List<ReservationDTO> staffView = service.findReservations(
+                staffUuid, dateTime, "211", List.of(ReservationStatus.values())
+        );
+        assertThat(staffView).hasSize(1);
+        assertThat(staffView.getFirst().status()).isEqualTo(ReservationStatus.ACCEPTED);
+        assertThat(staffView.getFirst().reservedBy()).containsExactly(resident1Dto.toCommonDto());
+        assertThat(staffView.getFirst().approvedBy()).isEqualTo(staffDto.toCommonDto());
+
+        // Resident 2 does not mistakenly see the already-accepted slot as RESERVED (even for RESERVED-only query)
+        List<ReservationDTO> resident2View = service.findReservations(
+                resident2Uuid, dateTime, "211", List.of(ReservationStatus.values())
+        );
+        assertThat(resident2View).isEmpty();
+        assertThat(service.findReservations(
+                resident2Uuid, dateTime, "211", List.of(ReservationStatus.RESERVED)
+        )).isEmpty();
+        assertThat(service.findReservations(
+                staffUuid, dateTime, "211", List.of(ReservationStatus.RESERVED)
+        )).isEmpty();
     }
 
     @Test
@@ -598,137 +753,6 @@ class AppLaundryReservationServiceTest {
                 .isInstanceOf(IllegalArgumentException.class);
 
         verifyNoInteractions(userProfileRepository, dormitoryRepository, laundryReservationRepository);
-    }
-
-    @Test
-    void shouldReturnOnlyAcceptedReservationForStaffWhenSlotHasBothAcceptedAndReserved() {
-        UUID staffUuid = UUID.randomUUID();
-        UUID student1Uuid = UUID.randomUUID();
-        UUID student2Uuid = UUID.randomUUID();
-        DormitoryId dormitoryId = createDormitoryId();
-
-        StaffId staffId = new StaffId(staffUuid);
-        ResidentId student1Id = new ResidentId(student1Uuid);
-        ResidentId student2Id = new ResidentId(student2Uuid);
-
-        StaffDto staffDto = createStaffDto(staffId, dormitoryId);
-        ResidentDto student1Dto = createResidentDto(student1Id, dormitoryId);
-
-        RoomNumber room = new RoomNumber("211");
-        SlotNumber slot0 = new SlotNumber(0);
-        LocalDateTime dateTime = LocalDateTime.of(2026, 11, 21, 0, 0);
-        LocalDate date = dateTime.toLocalDate();
-        ReservationId reservationId = new ReservationId(dormitoryId, room, slot0);
-
-        TermSnapshot student2Reserved = createTermSnapshot(reservationId, student2Id, null, ReservationStatus.RESERVED, date);
-        TermSnapshot student1Accepted = createTermSnapshot(reservationId, student1Id, staffId, ReservationStatus.ACCEPTED, date);
-
-        List<ReservationStatus> statuses = List.of(ReservationStatus.RESERVED, ReservationStatus.ACCEPTED);
-
-        when(userProfileRepository.findByResidentId(new ResidentId(staffUuid)))
-                .thenThrow(new IllegalStateException("Not a resident"));
-        when(userProfileRepository.findByStaffId(staffId)).thenReturn(staffDto);
-        when(dormitoryRepository.get(dormitoryId)).thenReturn(dormitorySpecification);
-        when(dormitorySpecification.slotsRoomSpecification().getCalculatorByRoomName(room).choose(dateTime))
-                .thenReturn(slotsCalculator);
-        when(slotsCalculator.generateSlotIds()).thenReturn(List.of(slot0));
-        when(slotsCalculator.calculateSlotHoursById(slot0)).thenReturn(new TimeSlot(LocalTime.of(7, 0), LocalTime.of(9, 0)));
-        when(laundryReservationRepository.findAllTermsForSlotAndDate(
-                dormitoryId, List.of(slot0), statuses, List.of(date)
-        )).thenReturn(List.of(student2Reserved, student1Accepted));
-        when(userProfileRepository.findByResidentIds(List.of(student1Id))).thenReturn(Map.of(student1Id, student1Dto));
-        when(userProfileRepository.findByStaffIds(List.of(staffId))).thenReturn(Map.of(staffId, staffDto));
-
-        List<ReservationDTO> results = service.findReservations(staffUuid, dateTime, "211", statuses);
-
-        assertThat(results).hasSize(1);
-        assertThat(results.get(0).status()).isEqualTo(ReservationStatus.ACCEPTED);
-        assertThat(results.get(0).reservedBy()).isEqualTo(student1Dto.toCommonDto());
-        assertThat(results.get(0).approvedBy()).isEqualTo(staffDto.toCommonDto());
-        verify(userProfileRepository).findByResidentIds(List.of(student1Id));
-    }
-
-    @Test
-    void shouldHideStaleReservedStatusForOtherStudentWhenSlotWasAcceptedForSomeoneElse() {
-        UUID staffUuid = UUID.randomUUID();
-        UUID student1Uuid = UUID.randomUUID();
-        UUID student2Uuid = UUID.randomUUID();
-        DormitoryId dormitoryId = createDormitoryId();
-
-        StaffId staffId = new StaffId(staffUuid);
-        ResidentId student1Id = new ResidentId(student1Uuid);
-        ResidentId student2Id = new ResidentId(student2Uuid);
-        ResidentDto student2Dto = createResidentDto(student2Id, dormitoryId);
-
-        RoomNumber room = new RoomNumber("211");
-        SlotNumber slot0 = new SlotNumber(0);
-        LocalDateTime dateTime = LocalDateTime.of(2026, 11, 21, 0, 0);
-        LocalDate date = dateTime.toLocalDate();
-        ReservationId reservationId = new ReservationId(dormitoryId, room, slot0);
-
-        TermSnapshot student2Reserved = createTermSnapshot(reservationId, student2Id, null, ReservationStatus.RESERVED, date);
-        TermSnapshot student1Accepted = createTermSnapshot(reservationId, student1Id, staffId, ReservationStatus.ACCEPTED, date);
-
-        List<ReservationStatus> dbStatuses = List.of(ReservationStatus.RESERVED, ReservationStatus.ACCEPTED);
-
-        when(userProfileRepository.findByResidentId(student2Id)).thenReturn(student2Dto);
-        when(dormitoryRepository.get(dormitoryId)).thenReturn(dormitorySpecification);
-        when(dormitorySpecification.slotsRoomSpecification().getCalculatorByRoomName(room).choose(dateTime))
-                .thenReturn(slotsCalculator);
-        when(slotsCalculator.generateSlotIds()).thenReturn(List.of(slot0));
-        when(laundryReservationRepository.findAllTermsForSlotAndDate(
-                dormitoryId, List.of(slot0), dbStatuses, List.of(date)
-        )).thenReturn(List.of(student2Reserved, student1Accepted));
-
-        // Even if Student 2 asks for [RESERVED, ACCEPTED] or only [RESERVED], they must not see a stale RESERVED
-        assertThat(service.findReservations(student2Uuid, dateTime, "211", dbStatuses)).isEmpty();
-        assertThat(service.findReservations(student2Uuid, dateTime, "211", List.of(ReservationStatus.RESERVED))).isEmpty();
-
-        verify(userProfileRepository, never()).findByResidentIds(any());
-        verify(userProfileRepository, never()).findByStaffIds(any());
-    }
-
-    @Test
-    void shouldNotPassOpenStatusToRepositoryWhenQueryingOpenSlots() {
-        UUID residentUuid = UUID.randomUUID();
-        DormitoryId dormitoryId = createDormitoryId();
-        ResidentId residentId = new ResidentId(residentUuid);
-        ResidentDto residentDto = createResidentDto(residentId, dormitoryId);
-
-        RoomNumber room = new RoomNumber("211");
-        SlotNumber slot0 = new SlotNumber(0);
-        SlotNumber slot1 = new SlotNumber(1);
-        LocalDateTime dateTime = LocalDateTime.of(2026, 11, 21, 0, 0);
-        LocalDate date = dateTime.toLocalDate();
-
-        TermSnapshot slot0Reserved = createTermSnapshot(
-                new ReservationId(dormitoryId, room, slot0), residentId, null, ReservationStatus.RESERVED, date
-        );
-
-        when(userProfileRepository.findByResidentId(residentId)).thenReturn(residentDto);
-        when(dormitoryRepository.get(dormitoryId)).thenReturn(dormitorySpecification);
-        when(dormitorySpecification.slotsRoomSpecification().getCalculatorByRoomName(room).choose(dateTime))
-                .thenReturn(slotsCalculator);
-        when(slotsCalculator.generateSlotIds()).thenReturn(List.of(slot0, slot1));
-        when(slotsCalculator.calculateSlotHoursById(slot1)).thenReturn(new TimeSlot(LocalTime.of(9, 0), LocalTime.of(11, 0)));
-        when(laundryReservationRepository.findAllTermsForSlotAndDate(
-                dormitoryId,
-                List.of(slot0, slot1),
-                List.of(ReservationStatus.RESERVED, ReservationStatus.ACCEPTED),
-                List.of(date)
-        )).thenReturn(List.of(slot0Reserved));
-
-        List<ReservationDTO> results = service.findReservations(residentUuid, dateTime, "211", List.of(ReservationStatus.OPEN));
-
-        assertThat(results).hasSize(1);
-        assertThat(results.get(0).slotNumber()).isEqualTo(1);
-        assertThat(results.get(0).status()).isEqualTo(ReservationStatus.OPEN);
-        verify(laundryReservationRepository).findAllTermsForSlotAndDate(
-                dormitoryId,
-                List.of(slot0, slot1),
-                List.of(ReservationStatus.RESERVED, ReservationStatus.ACCEPTED),
-                List.of(date)
-        );
     }
 
     @Test

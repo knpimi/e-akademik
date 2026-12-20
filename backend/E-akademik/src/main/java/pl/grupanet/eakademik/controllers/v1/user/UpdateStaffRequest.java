@@ -16,4 +16,5 @@ record UpdateStaffRequest(
 
         @Schema(description = "Staff surname", example = "Nowak", requiredMode = Schema.RequiredMode.REQUIRED)
         String surname
-) {}
+) {
+}

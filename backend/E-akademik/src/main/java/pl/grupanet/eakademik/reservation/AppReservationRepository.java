@@ -69,7 +69,7 @@ class AppReservationRepository<E extends BaseReservationEntity> implements Reser
         List<Term> reservations = mapToReservationList(entities);
 
         validateReserveStatuses(reservations, residentId);
-        if(isSlotAlreadyAccepted(id, reservationDate)){
+        if (isSlotAlreadyAccepted(id, reservationDate)) {
             throw new IllegalArgumentException("Slot already accepted");
         }
 

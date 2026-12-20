@@ -15,14 +15,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 import pl.grupanet.eakademik.reservation.dto.ReservationStatus;
 import pl.grupanet.eakademik.reservation.services.dto.ReservationByDateDTO;
 import pl.grupanet.eakademik.reservation.services.dto.ReservationByRoomsDTO;
@@ -163,7 +156,8 @@ class LaundryReservationController {
     @Operation(
             summary = "Get laundry reservations for a single room (RESIDENT and STAFF)",
             description = "Returns slots for the given room and date in the authenticated user's dormitory. " +
-                    "Residents see open slots and their own reservations; staff see all reservations."
+                    "Residents see open slots, reserved slots (with only their own profile if they reserved it), " +
+                    "and their own accepted reservations; staff see all reservations."
     )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Room reservations retrieved"),
@@ -179,7 +173,7 @@ class LaundryReservationController {
             @PathVariable String roomNumber,
             @Parameter(description = "Date to inspect (YYYY-MM-DD)", example = "2026-11-28", required = true)
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
-            @Parameter(description = "Statuses to include (defaults to RESERVED and ACCEPTED)")
+            @Parameter(description = "Statuses to include (defaults to all statuses)")
             @RequestParam(required = false) List<ReservationStatus> statuses
     ) {
         List<ReservationDTO> reservations = laundryReservationService.findReservations(
@@ -208,7 +202,7 @@ class LaundryReservationController {
             @AuthenticationPrincipal UserId userId,
             @Parameter(description = "Date to inspect (YYYY-MM-DD)", example = "2026-11-28", required = true)
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
-            @Parameter(description = "Statuses to include (defaults to RESERVED and ACCEPTED)")
+            @Parameter(description = "Statuses to include (defaults to all statuses)")
             @RequestParam(required = false) List<ReservationStatus> statuses
     ) {
         ReservationByRoomsDTO reservations = laundryReservationService.findReservations(
@@ -236,7 +230,7 @@ class LaundryReservationController {
             @AuthenticationPrincipal UserId userId,
             @Parameter(description = "Dates to inspect (YYYY-MM-DD)", required = true)
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) List<LocalDate> dates,
-            @Parameter(description = "Statuses to include (defaults to RESERVED and ACCEPTED)")
+            @Parameter(description = "Statuses to include (defaults to all statuses)")
             @RequestParam(required = false) List<ReservationStatus> statuses
     ) {
         List<LocalDateTime> dateTimes = dates.stream()
@@ -258,9 +252,8 @@ class LaundryReservationController {
     }
 
     private List<ReservationStatus> resolveStatuses(List<ReservationStatus> statuses) {
-        // shortcut: default excludes OPEN until AppLaundryReservationService filters OPEN before querying repository.
         return (statuses == null || statuses.isEmpty())
-                ? List.of(ReservationStatus.RESERVED, ReservationStatus.ACCEPTED)
+                ? List.of(ReservationStatus.values())
                 : statuses;
     }
 }

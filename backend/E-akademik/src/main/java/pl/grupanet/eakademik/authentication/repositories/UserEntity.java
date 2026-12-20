@@ -14,7 +14,7 @@ import java.util.UUID;
 @AllArgsConstructor
 @Getter
 @Builder
-@Table(name="users")
+@Table(name = "users")
 class UserEntity {
 
     @Id

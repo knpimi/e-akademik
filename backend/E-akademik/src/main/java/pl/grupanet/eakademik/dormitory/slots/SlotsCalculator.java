@@ -32,19 +32,21 @@ public class SlotsCalculator {
     public List<SlotNumber> generateSlotIds() {
         List<SlotNumber> slotIds = new ArrayList<>();
 
-        long totalDurationMinutes = Duration.between(timeSlot.startTime(), timeSlot.endTime()).toMinutes();
-        long slotTotalMinutes = slotDuration.toMinutes() + breakDuration.toMinutes();
+        Duration totalDuration = Duration.between(timeSlot.startTime(), timeSlot.endTime());
+        Duration stepDuration = slotDuration.plus(breakDuration);
 
-        if (totalDurationMinutes <= 0) {
+        if (totalDuration.isZero() || totalDuration.isNegative()
+                || slotDuration.isZero() || slotDuration.isNegative()
+                || stepDuration.isZero() || stepDuration.isNegative()) {
             return slotIds;
         }
 
         int slotIndex = 0;
-        long currentMinutesFromStart = 0;
+        Duration currentOffset = Duration.ZERO;
 
-        while (currentMinutesFromStart + slotDuration.toMinutes() <= totalDurationMinutes) {
+        while (currentOffset.plus(slotDuration).compareTo(totalDuration) <= 0) {
             slotIds.add(new SlotNumber(slotIndex));
-            currentMinutesFromStart += slotTotalMinutes;
+            currentOffset = currentOffset.plus(stepDuration);
             slotIndex++;
         }
 
@@ -52,14 +54,20 @@ public class SlotsCalculator {
     }
 
     public TimeSlot calculateSlotHoursById(@NonNull SlotNumber slotNumber) {
-        if (generateSlotIds().isEmpty()) return null;
+        List<SlotNumber> slotIds = generateSlotIds();
+        if (slotIds.isEmpty()) return null;
 
         int index = slotNumber.getNumberAsInt();
+        if (index >= slotIds.size()) {
+            throw new IllegalArgumentException(
+                    "Slot number " + index + " is out of range. Maximum allowed slot number is " + (slotIds.size() - 1)
+            );
+        }
 
-        long totalMinutesPerStep = slotDuration.toMinutes() + breakDuration.toMinutes();
-        long offsetMinutes = index * totalMinutesPerStep;
+        Duration stepDuration = slotDuration.plus(breakDuration);
+        Duration offset = stepDuration.multipliedBy(index);
 
-        LocalTime calculatedStart = timeSlot.startTime().plusMinutes(offsetMinutes);
+        LocalTime calculatedStart = timeSlot.startTime().plus(offset);
         LocalTime calculatedEnd = calculatedStart.plus(slotDuration);
 
         return new TimeSlot(calculatedStart, calculatedEnd);
