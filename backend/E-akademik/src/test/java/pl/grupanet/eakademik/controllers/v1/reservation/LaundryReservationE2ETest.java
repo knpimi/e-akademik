@@ -8,11 +8,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.core.ParameterizedTypeReference;
-import org.springframework.http.HttpEntity;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpMethod;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
+import org.springframework.http.*;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
@@ -37,9 +33,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
@@ -122,7 +116,8 @@ class LaundryReservationE2ETest {
                 RESERVATION_API_URL + "/room/211?date={date}",
                 HttpMethod.GET,
                 new HttpEntity<>(resident1Headers),
-                new ParameterizedTypeReference<>() {},
+                new ParameterizedTypeReference<>() {
+                },
                 DATE_1
         );
         assertEquals(HttpStatus.OK, initialRoom.getStatusCode());
@@ -179,7 +174,8 @@ class LaundryReservationE2ETest {
                 RESERVATION_API_URL + "/room/211?date={date}",
                 HttpMethod.GET,
                 new HttpEntity<>(resident1Headers),
-                new ParameterizedTypeReference<>() {},
+                new ParameterizedTypeReference<>() {
+                },
                 DATE_1
         );
         assertEquals(HttpStatus.OK, resident1View.getStatusCode());
@@ -260,7 +256,8 @@ class LaundryReservationE2ETest {
                 RESERVATION_API_URL + "/room/211?date={date}&statuses=OPEN",
                 HttpMethod.GET,
                 new HttpEntity<>(resident1Headers),
-                new ParameterizedTypeReference<>() {},
+                new ParameterizedTypeReference<>() {
+                },
                 DATE_1
         );
         assertEquals(HttpStatus.OK, afterCancel.getStatusCode());
@@ -273,7 +270,8 @@ class LaundryReservationE2ETest {
                 AUTH_API_URL + "/login",
                 HttpMethod.POST,
                 new HttpEntity<>(Map.of("email", email, "password", password)),
-                new ParameterizedTypeReference<>() {}
+                new ParameterizedTypeReference<>() {
+                }
         );
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertNotNull(response.getBody());
@@ -288,7 +286,8 @@ class LaundryReservationE2ETest {
                 AUTH_API_URL + "/login",
                 HttpMethod.POST,
                 new HttpEntity<>(Map.of("email", email, "password", password)),
-                new ParameterizedTypeReference<>() {}
+                new ParameterizedTypeReference<>() {
+                }
         );
         assertEquals(HttpStatus.OK, response.getStatusCode());
 

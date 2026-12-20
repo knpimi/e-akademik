@@ -1,7 +1,9 @@
 package pl.grupanet.eakademik.register;
 
 import lombok.NonNull;
-import org.commons.*;
+import org.commons.DormitoryId;
+import org.commons.Name;
+import org.commons.RoomNumber;
 import pl.grupanet.eakademik.authentication.Email;
 import pl.grupanet.eakademik.authentication.Password;
 

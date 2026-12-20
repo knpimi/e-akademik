@@ -15,7 +15,7 @@ public record TermSnapshot(
         ResidentId ownerId,
         StaffId acceptedById
 ) {
-    public static TermSnapshot createOpenTerm(@NonNull final ReservationId id, @NonNull final LocalDate localDate){
+    public static TermSnapshot createOpenTerm(@NonNull final ReservationId id, @NonNull final LocalDate localDate) {
         return new TermSnapshot(id, ReservationStatus.OPEN, localDate, null, null);
     }
 

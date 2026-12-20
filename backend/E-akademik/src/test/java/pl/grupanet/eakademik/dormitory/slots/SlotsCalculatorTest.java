@@ -76,6 +76,30 @@ class SlotsCalculatorTest {
     }
 
     @Test
+    void shouldThrowExceptionWhenSlotNumberExceedsMaxAllowedSlot() {
+        TimeSlot timeSlot = new TimeSlot(LocalTime.of(8, 0), LocalTime.of(12, 0));
+        Duration slotDuration = Duration.ofMinutes(90);
+        Duration breakDuration = Duration.ofMinutes(15);
+        SlotsCalculator calculator = new SlotsCalculator(timeSlot, slotDuration, breakDuration);
+
+        IllegalArgumentException outOfBoundsException = assertThrows(
+                IllegalArgumentException.class,
+                () -> calculator.calculateSlotHoursById(new SlotNumber(2))
+        );
+        assertTrue(outOfBoundsException.getMessage().contains("Maximum allowed slot number is 1"));
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> calculator.calculateSlotHoursById(new SlotNumber(15))
+        );
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> calculator.calculateSlotHoursById(new SlotNumber(Integer.MAX_VALUE))
+        );
+    }
+
+    @Test
     void shouldThrowExceptionWhenConstructedWithNullArguments() {
         assertThrows(NullPointerException.class, () -> {
             new SlotsCalculator(null, Duration.ofMinutes(90), Duration.ofMinutes(15));

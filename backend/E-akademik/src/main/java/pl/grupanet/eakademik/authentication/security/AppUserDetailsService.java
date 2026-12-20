@@ -28,11 +28,11 @@ class AppUserDetailsService implements UserDetailsService {
         }
 
         return userRepository.findByEmail(validEmail)
-            .map(user -> new User(
-                    user.email().toString(),
-                    user.passwordHash(),
-                    List.of(new SimpleGrantedAuthority("ROLE_" + user.role().name()))
-            ))
-            .orElseThrow(() -> new UsernameNotFoundException("User not found"));
+                .map(user -> new User(
+                        user.email().toString(),
+                        user.passwordHash(),
+                        List.of(new SimpleGrantedAuthority("ROLE_" + user.role().name()))
+                ))
+                .orElseThrow(() -> new UsernameNotFoundException("User not found"));
     }
 }

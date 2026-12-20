@@ -13,7 +13,7 @@ import java.util.Objects;
 public class ChooseSlotsCalculator {
     public static ChooseSlotsCalculator defaultChooseCalculator = new Builder(
             new SlotsCalculator(
-                    new TimeSlot(LocalTime.of(8,0),LocalTime.of(16,0)),
+                    new TimeSlot(LocalTime.of(8, 0), LocalTime.of(16, 0)),
                     Duration.ofMinutes(45),
                     Duration.ofMinutes(15)
             )).build();

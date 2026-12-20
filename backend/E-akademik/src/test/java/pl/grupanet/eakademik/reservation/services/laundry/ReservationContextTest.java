@@ -190,4 +190,51 @@ class ReservationContextTest {
 
         verifyNoInteractions(slotsCalculator);
     }
+
+    @Test
+    void shouldThrowExceptionWhenNoSlotsAreAvailableForSelectedDate() {
+        UUID residentUuid = UUID.randomUUID();
+        DormitoryId dormitoryId = createDormitoryId();
+        ResidentId expectedResidentId = new ResidentId(residentUuid);
+        RoomNumber expectedRoomNumber = new RoomNumber("101A");
+        SlotNumber expectedSlotNumber = new SlotNumber(0);
+        ResidentDto residentDto = createResidentDto(expectedResidentId, dormitoryId);
+        LocalDateTime reservationDate = LocalDateTime.of(2026, 11, 21, 10, 0);
+
+        when(userProfileRepository.findByResidentId(expectedResidentId)).thenReturn(residentDto);
+        when(dormitoryRepository.get(dormitoryId)).thenReturn(dormitorySpecification);
+        when(dormitorySpecification.slotsRoomSpecification()
+                .getCalculatorByRoomName(expectedRoomNumber)
+                .choose(reservationDate))
+                .thenReturn(slotsCalculator);
+        when(slotsCalculator.calculateSlotHoursById(expectedSlotNumber)).thenReturn(null);
+
+        assertThatThrownBy(() -> reservationContext.prepareContext(residentUuid, reservationDate, "101A", 0))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("No slots available for the selected date");
+    }
+
+    @Test
+    void shouldPropagateExceptionWhenSlotNumberIsOutOfRange() {
+        UUID residentUuid = UUID.randomUUID();
+        DormitoryId dormitoryId = createDormitoryId();
+        ResidentId expectedResidentId = new ResidentId(residentUuid);
+        RoomNumber expectedRoomNumber = new RoomNumber("101A");
+        SlotNumber expectedSlotNumber = new SlotNumber(9);
+        ResidentDto residentDto = createResidentDto(expectedResidentId, dormitoryId);
+        LocalDateTime reservationDate = LocalDateTime.of(2026, 11, 21, 10, 0);
+
+        when(userProfileRepository.findByResidentId(expectedResidentId)).thenReturn(residentDto);
+        when(dormitoryRepository.get(dormitoryId)).thenReturn(dormitorySpecification);
+        when(dormitorySpecification.slotsRoomSpecification()
+                .getCalculatorByRoomName(expectedRoomNumber)
+                .choose(reservationDate))
+                .thenReturn(slotsCalculator);
+        when(slotsCalculator.calculateSlotHoursById(expectedSlotNumber))
+                .thenThrow(new IllegalArgumentException("Slot number 9 is out of range. Maximum allowed slot number is 7"));
+
+        assertThatThrownBy(() -> reservationContext.prepareContext(residentUuid, reservationDate, "101A", 9))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("out of range");
+    }
 }

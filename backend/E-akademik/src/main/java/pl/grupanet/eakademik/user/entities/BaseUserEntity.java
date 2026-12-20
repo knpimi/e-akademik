@@ -22,7 +22,7 @@ public abstract class BaseUserEntity {
     @Column(nullable = false)
     private String surname;
 
-    @Column(name="university_name", nullable = false)
+    @Column(name = "university_name", nullable = false)
     @Enumerated(EnumType.STRING)
     private UniversityNames universityName;
 

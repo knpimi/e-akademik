@@ -3,8 +3,8 @@ package pl.grupanet.eakademik.controllers;
 public enum ApiVersions {
     V1;
 
-    public String getPath(){
-        return ApiConstants.API_URL+this+"/";
+    public String getPath() {
+        return ApiConstants.API_URL + this + "/";
     }
 
     @Override
