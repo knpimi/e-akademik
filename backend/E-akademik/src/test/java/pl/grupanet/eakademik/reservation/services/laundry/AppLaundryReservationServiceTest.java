@@ -517,6 +517,46 @@ class AppLaundryReservationServiceTest {
     }
 
     @Test
+    void shouldThrowIllegalArgumentExceptionWhenFindingReservationsForNonExistentRoom() {
+        UUID residentUuid = UUID.randomUUID();
+        DormitoryId dormitoryId = createDormitoryId();
+        ResidentId residentId = new ResidentId(residentUuid);
+        ResidentDto residentDto = createResidentDto(residentId, dormitoryId);
+        RoomNumber unknownRoom = new RoomNumber("999");
+        LocalDateTime dateTime = LocalDateTime.of(2026, 11, 21, 10, 0);
+
+        when(userProfileRepository.findByResidentId(residentId)).thenReturn(residentDto);
+        when(dormitoryRepository.get(dormitoryId)).thenReturn(dormitorySpecification);
+        when(dormitorySpecification.slotsRoomSpecification().getCalculatorByRoomName(unknownRoom))
+                .thenThrow(new IllegalArgumentException("Unknown room name: 999"));
+
+        assertThatThrownBy(() -> service.findReservations(
+                residentUuid, dateTime, "999", List.of(ReservationStatus.RESERVED)
+        ))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Unknown room name: 999");
+
+        verifyNoInteractions(laundryReservationRepository);
+    }
+
+    @Test
+    void shouldThrowIllegalArgumentExceptionWhenFindingReservationsWithNullDate() {
+        UUID residentUuid = UUID.randomUUID();
+        List<ReservationStatus> statuses = List.of(ReservationStatus.RESERVED);
+
+        assertThatThrownBy(() -> service.findReservations(residentUuid, (LocalDateTime) null, "211", statuses))
+                .isInstanceOf(IllegalArgumentException.class);
+
+        assertThatThrownBy(() -> service.findReservations(residentUuid, (LocalDateTime) null, statuses))
+                .isInstanceOf(IllegalArgumentException.class);
+
+        assertThatThrownBy(() -> service.findReservations(residentUuid, (List<LocalDateTime>) null, statuses))
+                .isInstanceOf(IllegalArgumentException.class);
+
+        verifyNoInteractions(userProfileRepository, dormitoryRepository, laundryReservationRepository);
+    }
+
+    @Test
     void shouldGroupMultipleResidentsIntoSingleSlotDtoForStaffAndFilterForEachResident() {
         UUID staffUuid = UUID.randomUUID();
         UUID resident1Uuid = UUID.randomUUID();
