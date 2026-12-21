@@ -1,5 +1,5 @@
-import ReservationsScreen from "@/features/reservations/components/reservations-screen";
+import ReservationsScreenWrapper from "@/features/reservations/components/reservations-screen-wrapper";
 
 export default function Reservations() {
-  return <ReservationsScreen />;
+  return <ReservationsScreenWrapper />;
 }
