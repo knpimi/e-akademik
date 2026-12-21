@@ -66,7 +66,7 @@ class LaundryReservationE2ETest {
         ResponseEntity<String> unauthenticated = restTemplate.getForEntity(
                 RESERVATION_API_URL + "/room/211?date={date}", String.class, DATE_1
         );
-        assertEquals(HttpStatus.FORBIDDEN, unauthenticated.getStatusCode());
+        assertEquals(HttpStatus.UNAUTHORIZED, unauthenticated.getStatusCode());
 
         // 2. Seed ADMIN, register STAFF and two RESIDENTs in Ds-3 Bartek
         userRepository.save(new RegisteredUser(

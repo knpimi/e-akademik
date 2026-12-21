@@ -128,7 +128,7 @@ class UserControllerTest {
     }
 
     @Test
-    void shouldForbidResidentUpdateForAnonymousUser() throws Exception {
+    void shouldReturnUnauthorizedForAnonymousResidentUpdate() throws Exception {
         UpdateResidentRequest request = new UpdateResidentRequest(
                 UniversityNames.POLITECHNIKA_KRAKOWSKA,
                 "Ds-3 Bartek",
@@ -140,7 +140,7 @@ class UserControllerTest {
         mockMvc.perform(put(API_URL + "/resident/{id}", UUID.randomUUID())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -290,9 +290,9 @@ class UserControllerTest {
     }
 
     @Test
-    void shouldForbidGettingResidentWhenUnauthenticated() throws Exception {
+    void shouldReturnUnauthorizedWhenGettingResidentUnauthenticated() throws Exception {
         mockMvc.perform(get(API_URL + "/resident/{id}", UUID.randomUUID()))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized());
     }
 
     @Test

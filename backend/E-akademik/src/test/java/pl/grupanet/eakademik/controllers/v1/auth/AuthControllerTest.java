@@ -83,7 +83,7 @@ class AuthControllerTest {
     }
 
     @Test
-    void shouldForbidStaffRegistrationWithoutAdminRole() throws Exception {
+    void shouldReturnUnauthorizedForAnonymousStaffRegistration() throws Exception {
         RegisterStaffRequest request = new RegisterStaffRequest(
                 UniversityNames.POLITECHNIKA_KRAKOWSKA,
                 "Ds-3 Bartek",
@@ -96,7 +96,7 @@ class AuthControllerTest {
         mockMvc.perform(post(API_URL + "auth/register/staff")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
