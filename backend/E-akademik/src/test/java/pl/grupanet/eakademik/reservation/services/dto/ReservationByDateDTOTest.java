@@ -22,7 +22,7 @@ class ReservationByDateDTOTest {
                 new TimeSlot(LocalTime.of(10, 0), LocalTime.of(12, 0)),
                 slotNumber,
                 ReservationStatus.values()[0],
-                new ResidentIdDto(UUID.randomUUID(), "Jan", "Kowalski", "101A"),
+                List.of(new ResidentIdDto(UUID.randomUUID(), "Jan", "Kowalski", "101A")),
                 new StaffIdDto(UUID.randomUUID(), "Anna", "Nowak")
         );
         HashMap<String, List<ReservationDTO>> roomsMap = new HashMap<>();

@@ -54,15 +54,15 @@ class JwtAuthFilter extends OncePerRequestFilter {
         String authHeader = request.getHeader(HttpHeaders.AUTHORIZATION);
         String authorizationToken = null;
 
-        if(authHeader != null &&  authHeader.startsWith("Bearer ")) {
+        if (authHeader != null && authHeader.startsWith("Bearer ")) {
             String normalizedToken = authHeader.substring(7).trim();
-            if(!normalizedToken.isBlank()) {
+            if (!normalizedToken.isBlank()) {
                 return normalizedToken;
             }
         }
         Cookie[] cookies = request.getCookies();
 
-        if(cookies != null) {
+        if (cookies != null) {
             for (Cookie cookie : cookies) {
                 if (Objects.equals(cookie.getName(), "jwt_token")) {
                     authorizationToken = cookie.getValue();

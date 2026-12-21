@@ -18,6 +18,22 @@ jest.mock("@/features/user/use-session", () => ({
   useSession: jest.fn(),
 }));
 
+const mockReplace = jest.fn();
+jest.mock("expo-router", () => ({
+  router: { replace: (...args: unknown[]) => mockReplace(...args) },
+}));
+
+function makeToken(role: string): string {
+  const body = btoa(JSON.stringify({ userId: "u1", role }))
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "");
+  return `header.${body}.signature`;
+}
+
+const RESIDENT_TOKEN = makeToken("RESIDENT");
+const STAFF_TOKEN = makeToken("STAFF");
+
 const loginMock = jest.mocked(login);
 const signIn = jest.fn(async () => {});
 
@@ -26,6 +42,7 @@ beforeEach(() => {
   loginMock.mockReset();
   signIn.mockReset();
   signIn.mockImplementation(async () => {});
+  mockReplace.mockReset();
   jest.mocked(useSession).mockReturnValue({
     token: null,
     signIn,
@@ -86,14 +103,25 @@ test("does not validate password length client-side", async () => {
 });
 
 test("trims the email and signs in with the token from the server", async () => {
-  loginMock.mockResolvedValue({ ok: true, token: "jwt-1" });
+  loginMock.mockResolvedValue({ ok: true, token: RESIDENT_TOKEN });
   await renderForm();
 
   await fill("  ada@example.com  ", "password123");
   await submit();
 
   expect(loginMock).toHaveBeenCalledWith("ada@example.com", "password123");
-  await waitFor(() => expect(signIn).toHaveBeenCalledWith("jwt-1"));
+  await waitFor(() => expect(signIn).toHaveBeenCalledWith(RESIDENT_TOKEN));
+});
+
+test("staff account: does not sign in and opens the wrong-role screen", async () => {
+  loginMock.mockResolvedValue({ ok: true, token: STAFF_TOKEN });
+  await renderForm();
+
+  await fill("staff@example.com", "password123");
+  await submit();
+
+  await waitFor(() => expect(mockReplace).toHaveBeenCalledWith("/wrong-role"));
+  expect(signIn).not.toHaveBeenCalled();
 });
 
 test("shows a network error and does not sign in", async () => {
@@ -108,7 +136,7 @@ test("shows a network error and does not sign in", async () => {
 });
 
 test("unlocks the button when saving the session fails", async () => {
-  loginMock.mockResolvedValue({ ok: true, token: "jwt-1" });
+  loginMock.mockResolvedValue({ ok: true, token: RESIDENT_TOKEN });
   signIn.mockRejectedValueOnce(new Error("store"));
   await renderForm();
 
@@ -135,8 +163,8 @@ test("disables the button while login is in flight", async () => {
 
   expect(loginMock).toHaveBeenCalledTimes(1);
   await act(async () => {
-    finish({ ok: true, token: "jwt-1" });
+    finish({ ok: true, token: RESIDENT_TOKEN });
   });
   await first;
-  await waitFor(() => expect(signIn).toHaveBeenCalledWith("jwt-1"));
+  await waitFor(() => expect(signIn).toHaveBeenCalledWith(RESIDENT_TOKEN));
 });

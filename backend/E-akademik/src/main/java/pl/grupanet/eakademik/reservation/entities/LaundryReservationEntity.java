@@ -5,4 +5,5 @@ import jakarta.persistence.Table;
 
 @Entity
 @Table(name = "laundry_reservations")
-public class LaundryReservationEntity extends BaseReservationEntity {}
+public class LaundryReservationEntity extends BaseReservationEntity {
+}

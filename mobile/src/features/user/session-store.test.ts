@@ -19,10 +19,16 @@ function base64Url(value: string): string {
   return btoa(value).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-function makeJwt(expSeconds: number, userId: string | null = "user-1"): string {
+function makeJwt(
+  expSeconds: number,
+  userId: string | null = "user-1",
+  role = "RESIDENT",
+): string {
   const header = base64Url(JSON.stringify({ alg: "HS256", typ: "JWT" }));
   const payload =
-    userId === null ? { exp: expSeconds } : { exp: expSeconds, userId };
+    userId === null
+      ? { exp: expSeconds, role }
+      : { exp: expSeconds, userId, role };
   const body = base64Url(JSON.stringify(payload));
   return `${header}.${body}.sig`;
 }
@@ -63,6 +69,17 @@ describe("session store", () => {
 
   it("with a token that has no user id: starts signed out and deletes it", () => {
     mockGetTokenSync.mockReturnValue(makeJwt(nowSeconds() + 3600, null));
+
+    const store = loadStore();
+
+    expect(store.getState().token).toBeNull();
+    expect(mockClearToken).toHaveBeenCalledTimes(1);
+  });
+
+  it("with a staff token on the phone: starts signed out and deletes it", () => {
+    mockGetTokenSync.mockReturnValue(
+      makeJwt(nowSeconds() + 3600, "user-1", "STAFF"),
+    );
 
     const store = loadStore();
 

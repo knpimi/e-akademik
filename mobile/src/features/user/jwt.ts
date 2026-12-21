@@ -35,3 +35,14 @@ export function getUserIdFromJwt(token: string | null): string | null {
     return null;
   }
 }
+
+export function getRoleFromJwt(token: string | null): string | null {
+  try {
+    if (token === null) return null;
+    const role = decodeJwtPayload(token).role;
+    if (typeof role !== "string") return null;
+    return role;
+  } catch {
+    return null;
+  }
+}

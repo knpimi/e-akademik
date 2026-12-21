@@ -24,4 +24,5 @@ record ResidentResponse(
 
         @Schema(description = "Resident room number", example = "204B")
         String roomNumber
-) {}
+) {
+}

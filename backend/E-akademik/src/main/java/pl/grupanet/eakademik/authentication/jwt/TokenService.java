@@ -6,5 +6,6 @@ import pl.grupanet.eakademik.authentication.Email;
 
 public interface TokenService {
     String generateToken(UserId userId, Email email, Role role);
+
     ParsedToken parseToken(String token);
 }
