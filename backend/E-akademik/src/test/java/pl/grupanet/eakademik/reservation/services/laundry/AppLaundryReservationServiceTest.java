@@ -38,6 +38,7 @@ import java.time.LocalTime;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -657,5 +658,185 @@ class AppLaundryReservationServiceTest {
         assertThat(service.findReservations(
                 staffUuid, dateTime, "211", List.of(ReservationStatus.RESERVED)
         )).isEmpty();
+    }
+
+    @Test
+    void shouldBatchQueriesAcrossMultipleDatesAndRoomsIntoSingleCalls() {
+        UUID staffUuid = UUID.randomUUID();
+        UUID resident1Uuid = UUID.randomUUID();
+        UUID resident2Uuid = UUID.randomUUID();
+        DormitoryId dormitoryId = createDormitoryId();
+
+        StaffId staffId = new StaffId(staffUuid);
+        ResidentId resident1Id = new ResidentId(resident1Uuid);
+        ResidentId resident2Id = new ResidentId(resident2Uuid);
+
+        StaffDto staffDto = createStaffDto(staffId, dormitoryId);
+        ResidentDto resident1Dto = createResidentDto(resident1Id, dormitoryId);
+        ResidentDto resident2Dto = createResidentDto(resident2Id, dormitoryId);
+
+        RoomNumber room1 = new RoomNumber("211");
+        RoomNumber room2 = new RoomNumber("411");
+        SlotNumber slot0 = new SlotNumber(0);
+        SlotNumber slot1 = new SlotNumber(1);
+
+        LocalDateTime day1 = LocalDateTime.of(2026, 11, 21, 0, 0);
+        LocalDateTime day2 = LocalDateTime.of(2026, 11, 22, 0, 0);
+        LocalDateTime day3 = LocalDateTime.of(2026, 11, 23, 0, 0);
+        List<ReservationStatus> statuses = List.of(ReservationStatus.RESERVED, ReservationStatus.ACCEPTED);
+
+        TermSnapshot snapDay1Room1 = createTermSnapshot(
+                new ReservationId(dormitoryId, room1, slot0), resident1Id, staffId, ReservationStatus.ACCEPTED, day1.toLocalDate()
+        );
+        TermSnapshot snapDay2Room2 = createTermSnapshot(
+                new ReservationId(dormitoryId, room2, slot1), resident2Id, null, ReservationStatus.RESERVED, day2.toLocalDate()
+        );
+
+        when(userProfileRepository.findByResidentId(new ResidentId(staffUuid)))
+                .thenThrow(new IllegalStateException("Not a resident"));
+        when(userProfileRepository.findByStaffId(staffId)).thenReturn(staffDto);
+        when(dormitoryRepository.get(dormitoryId)).thenReturn(dormitorySpecification);
+        when(dormitorySpecification.slotsRoomSpecification()).thenReturn(slotsRoomSpecification);
+        when(slotsRoomSpecification.getRooms()).thenReturn(List.of(room1, room2));
+        when(slotsRoomSpecification.getCalculatorByRoomName(any()).choose(any())).thenReturn(slotsCalculator);
+        when(slotsCalculator.generateSlotIds()).thenReturn(List.of(slot0, slot1));
+        when(slotsCalculator.calculateSlotHoursById(any())).thenReturn(new TimeSlot(LocalTime.of(7, 0), LocalTime.of(9, 0)));
+
+        when(laundryReservationRepository.findAllTermsForSlotAndDate(
+                dormitoryId,
+                List.of(slot0, slot1),
+                statuses,
+                List.of(day1.toLocalDate(), day2.toLocalDate(), day3.toLocalDate())
+        )).thenReturn(List.of(snapDay1Room1, snapDay2Room2));
+
+        when(userProfileRepository.findByResidentIds(List.of(resident1Id, resident2Id)))
+                .thenReturn(Map.of(resident1Id, resident1Dto, resident2Id, resident2Dto));
+        when(userProfileRepository.findByStaffIds(List.of(staffId)))
+                .thenReturn(Map.of(staffId, staffDto));
+
+        ReservationByDateDTO result = service.findReservations(staffUuid, List.of(day1, day2, day3), statuses);
+
+        assertThat(result.dates()).containsOnlyKeys(day1.toLocalDate(), day2.toLocalDate(), day3.toLocalDate());
+        assertThat(result.dates().get(day1.toLocalDate()).rooms().get("211")).hasSize(1);
+        assertThat(result.dates().get(day1.toLocalDate()).rooms().get("411")).isEmpty();
+        assertThat(result.dates().get(day2.toLocalDate()).rooms().get("211")).isEmpty();
+        assertThat(result.dates().get(day2.toLocalDate()).rooms().get("411")).hasSize(1);
+        assertThat(result.dates().get(day3.toLocalDate()).rooms().get("211")).isEmpty();
+        assertThat(result.dates().get(day3.toLocalDate()).rooms().get("411")).isEmpty();
+
+        // Single batched queries instead of 3 dates x 2 rooms = 6 repeated queries
+        verify(laundryReservationRepository, times(1)).findAllTermsForSlotAndDate(
+                dormitoryId,
+                List.of(slot0, slot1),
+                statuses,
+                List.of(day1.toLocalDate(), day2.toLocalDate(), day3.toLocalDate())
+        );
+        verify(userProfileRepository, times(1)).findByResidentIds(List.of(resident1Id, resident2Id));
+        verify(userProfileRepository, times(1)).findByStaffIds(List.of(staffId));
+    }
+
+    @Test
+    void shouldThrowIllegalArgumentExceptionWhenDatesExceedMaxLimit() {
+        UUID userUuid = UUID.randomUUID();
+        LocalDateTime start = LocalDateTime.of(2026, 11, 1, 0, 0);
+        List<LocalDateTime> tooManyDates = IntStream.range(0, AppLaundryReservationService.MAX_DATES_PER_REQUEST + 1)
+                .mapToObj(start::plusDays)
+                .toList();
+
+        assertThatThrownBy(() -> service.findReservations(userUuid, tooManyDates, List.of(ReservationStatus.RESERVED)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining(String.valueOf(AppLaundryReservationService.MAX_DATES_PER_REQUEST));
+
+        verifyNoInteractions(userProfileRepository, dormitoryRepository, laundryReservationRepository);
+    }
+
+    @Test
+    void shouldAllowMaxDatesPerRequestInSingleBatchedQuery() {
+        UUID staffUuid = UUID.randomUUID();
+        DormitoryId dormitoryId = createDormitoryId();
+        StaffId staffId = new StaffId(staffUuid);
+        StaffDto staffDto = createStaffDto(staffId, dormitoryId);
+        RoomNumber room1 = new RoomNumber("211");
+        SlotNumber slot0 = new SlotNumber(0);
+        LocalDateTime start = LocalDateTime.of(2026, 11, 1, 0, 0);
+        List<LocalDateTime> maxDates = IntStream.range(0, AppLaundryReservationService.MAX_DATES_PER_REQUEST)
+                .mapToObj(start::plusDays)
+                .toList();
+        List<ReservationStatus> statuses = List.of(ReservationStatus.RESERVED);
+        List<ReservationStatus> expectedDbStatuses = List.of(ReservationStatus.RESERVED, ReservationStatus.ACCEPTED);
+
+        when(userProfileRepository.findByResidentId(new ResidentId(staffUuid)))
+                .thenThrow(new IllegalStateException("Not a resident"));
+        when(userProfileRepository.findByStaffId(staffId)).thenReturn(staffDto);
+        when(dormitoryRepository.get(dormitoryId)).thenReturn(dormitorySpecification);
+        when(dormitorySpecification.slotsRoomSpecification()).thenReturn(slotsRoomSpecification);
+        when(slotsRoomSpecification.getRooms()).thenReturn(List.of(room1));
+        when(slotsRoomSpecification.getCalculatorByRoomName(any()).choose(any())).thenReturn(slotsCalculator);
+        when(slotsCalculator.generateSlotIds()).thenReturn(List.of(slot0));
+        when(laundryReservationRepository.findAllTermsForSlotAndDate(eq(dormitoryId), any(), eq(expectedDbStatuses), any()))
+                .thenReturn(List.of());
+
+        ReservationByDateDTO result = service.findReservations(staffUuid, maxDates, statuses);
+
+        assertThat(result.dates()).hasSize(AppLaundryReservationService.MAX_DATES_PER_REQUEST);
+        verify(laundryReservationRepository, times(1)).findAllTermsForSlotAndDate(
+                eq(dormitoryId), eq(List.of(slot0)), eq(expectedDbStatuses), argThat(dates -> dates.size() == AppLaundryReservationService.MAX_DATES_PER_REQUEST)
+        );
+    }
+
+    @Test
+    void shouldReturnEmptyMapWithoutQueryingWhenDatesListIsEmpty() {
+        UUID userUuid = UUID.randomUUID();
+
+        ReservationByDateDTO result = service.findReservations(userUuid, List.of(), List.of(ReservationStatus.RESERVED));
+
+        assertThat(result.dates()).isEmpty();
+        verifyNoInteractions(userProfileRepository, dormitoryRepository, laundryReservationRepository);
+    }
+
+    @Test
+    void shouldThrowIllegalArgumentExceptionWhenDatesListIsNullOrContainsNull() {
+        UUID userUuid = UUID.randomUUID();
+        List<ReservationStatus> statuses = List.of(ReservationStatus.RESERVED);
+
+        assertThatThrownBy(() -> service.findReservations(userUuid, (List<LocalDateTime>) null, statuses))
+                .isInstanceOf(IllegalArgumentException.class);
+
+        List<LocalDateTime> datesWithNull = new java.util.ArrayList<>();
+        datesWithNull.add(LocalDateTime.of(2026, 11, 1, 0, 0));
+        datesWithNull.add(null);
+
+        assertThatThrownBy(() -> service.findReservations(userUuid, datesWithNull, statuses))
+                .isInstanceOf(IllegalArgumentException.class);
+
+        verifyNoInteractions(userProfileRepository, dormitoryRepository, laundryReservationRepository);
+    }
+
+    @Test
+    void shouldSkipRepositoryCallWhenStatusesListIsEmptyOrNull() {
+        UUID residentUuid = UUID.randomUUID();
+        DormitoryId dormitoryId = createDormitoryId();
+        ResidentId residentId = new ResidentId(residentUuid);
+        ResidentDto residentDto = createResidentDto(residentId, dormitoryId);
+        RoomNumber room1 = new RoomNumber("211");
+        LocalDateTime dateTime = LocalDateTime.of(2026, 11, 21, 0, 0);
+
+        when(userProfileRepository.findByResidentId(residentId)).thenReturn(residentDto);
+        when(dormitoryRepository.get(dormitoryId)).thenReturn(dormitorySpecification);
+        when(dormitorySpecification.slotsRoomSpecification()).thenReturn(slotsRoomSpecification);
+        when(slotsRoomSpecification.getRooms()).thenReturn(List.of(room1));
+
+        ReservationByRoomsDTO emptyListResult = service.findReservations(residentUuid, dateTime, List.of());
+        ReservationByRoomsDTO nullListResult = service.findReservations(residentUuid, dateTime, null);
+        ReservationByRoomsDTO nullElementResult = service.findReservations(
+                residentUuid, dateTime, java.util.Collections.singletonList(null)
+        );
+
+        assertThat(emptyListResult.rooms().get("211")).isEmpty();
+        assertThat(nullListResult.rooms().get("211")).isEmpty();
+        assertThat(nullElementResult.rooms().get("211")).isEmpty();
+        verifyNoInteractions(laundryReservationRepository);
+        verify(userProfileRepository, never()).findByResidentIds(any());
+        verify(userProfileRepository, never()).findByStaffIds(any());
     }
 }
