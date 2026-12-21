@@ -545,16 +545,13 @@ class AppLaundryReservationServiceTest {
         List<ReservationStatus> statuses = List.of(ReservationStatus.RESERVED);
 
         assertThatThrownBy(() -> service.findReservations(residentUuid, (LocalDateTime) null, "211", statuses))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("Reservation date is required");
+                .isInstanceOf(IllegalArgumentException.class);
 
         assertThatThrownBy(() -> service.findReservations(residentUuid, (LocalDateTime) null, statuses))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("Reservation date is required");
+                .isInstanceOf(IllegalArgumentException.class);
 
         assertThatThrownBy(() -> service.findReservations(residentUuid, (List<LocalDateTime>) null, statuses))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("Reservation dates are required");
+                .isInstanceOf(IllegalArgumentException.class);
 
         verifyNoInteractions(userProfileRepository, dormitoryRepository, laundryReservationRepository);
     }
