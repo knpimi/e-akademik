@@ -34,7 +34,10 @@ public class SlotsRoomSpecification {
     }
 
     public ChooseSlotsCalculator getCalculatorByRoomName(@NonNull RoomNumber roomName) {
-        return calculatorsByRoomName.get(roomName);
+        ChooseSlotsCalculator chooseSlotsCalculator = calculatorsByRoomName.get(roomName);
+        if (chooseSlotsCalculator == null) throw new IllegalArgumentException("Unknown room name: " + roomName);
+
+        return chooseSlotsCalculator;
     }
 
     public List<RoomNumber> getRooms() {
