@@ -6,7 +6,7 @@ export default function LoadingScreen() {
   return (
     <Animated.View style={styles.screen} exiting={FadeOut.duration(1000)}>
       <Image
-        source={require("../../assets/images/dormitory.webp")}
+        source={require("../../assets/images/dormitory-placeholder.webp")}
         style={styles.layer}
         contentPosition={{ left: "25%" }}
       />
@@ -46,7 +46,7 @@ const styles = StyleSheet.create({
   },
   overlay: {
     backgroundImage:
-      "linear-gradient(to bottom, rgba(27, 58, 107, 0) 35%, rgba(27, 58, 107, 1) 100%)",
+      "linear-gradient(to bottom, rgba(27, 58, 107, 0) 55%, rgba(27, 58, 107, 1) 100%)",
   },
   brand: {
     alignSelf: "flex-start",
