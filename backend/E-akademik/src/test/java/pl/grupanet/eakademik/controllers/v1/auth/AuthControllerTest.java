@@ -190,6 +190,8 @@ class AuthControllerTest {
                 .andExpect(jsonPath("$.token").isNotEmpty())
                 .andExpect(cookie().exists("jwt_token"))
                 .andExpect(cookie().httpOnly("jwt_token", true))
+                .andExpect(cookie().secure("jwt_token", false))
+                .andExpect(cookie().sameSite("jwt_token", "Lax"))
                 .andReturn();
 
         Cookie jwtCookie = result.getResponse().getCookie("jwt_token");
@@ -284,6 +286,8 @@ class AuthControllerTest {
                 .andExpect(status().isNoContent())
                 .andExpect(cookie().exists("jwt_token"))
                 .andExpect(cookie().maxAge("jwt_token", 0))
-                .andExpect(cookie().httpOnly("jwt_token", true));
+                .andExpect(cookie().httpOnly("jwt_token", true))
+                .andExpect(cookie().secure("jwt_token", false))
+                .andExpect(cookie().sameSite("jwt_token", "Lax"));
     }
 }

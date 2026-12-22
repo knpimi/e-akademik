@@ -22,8 +22,12 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import pl.grupanet.eakademik.authentication.AuthService;
 import pl.grupanet.eakademik.authentication.CookieService;
+import pl.grupanet.eakademik.authentication.jwt.TokenService;
+import pl.grupanet.eakademik.authentication.repositories.UserRepository;
 import pl.grupanet.eakademik.controllers.ApiVersions;
 import pl.grupanet.eakademik.register.UserRegistrationService;
 import pl.grupanet.eakademik.user.UserProfileRepository;
@@ -32,7 +36,9 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -251,12 +257,53 @@ class SecurityConfigurationTest {
 
     @Test
     @WithAnonymousUser
-    void shouldHandleCorsPreflightRequests() throws Exception {
+    void shouldAllowCorsPreflightForConfiguredOriginAndExpectedHeaders() throws Exception {
         mockMvc.perform(options(API_URL + "auth/login")
                         .header(HttpHeaders.ORIGIN, "http://localhost:5173")
-                        .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "POST"))
+                        .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "POST")
+                        .header(HttpHeaders.ACCESS_CONTROL_REQUEST_HEADERS, "Authorization, Content-Type, X-XSRF-TOKEN"))
                 .andExpect(status().isOk())
-                .andExpect(header().exists(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN));
+                .andExpect(header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, "http://localhost:5173"))
+                .andExpect(header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_CREDENTIALS, "true"));
+    }
+
+    @Test
+    @WithAnonymousUser
+    void shouldRejectCorsPreflightForDisallowedOrigin() throws Exception {
+        mockMvc.perform(options(API_URL + "auth/login")
+                        .header(HttpHeaders.ORIGIN, "https://evil.example.com")
+                        .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "POST"))
+                .andExpect(status().isForbidden())
+                .andExpect(header().doesNotExist(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN));
+    }
+
+    @Test
+    void shouldFailFastWhenCorsAllowedOriginsContainsWildcard() {
+        SecurityConfiguration config = new SecurityConfiguration(
+                mock(UserRepository.class),
+                mock(TokenService.class)
+        );
+
+        assertThatThrownBy(() -> config.corsConfigurationSource(List.of("*")))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void shouldTrimAndFilterBlankCorsOrigins() {
+        SecurityConfiguration config = new SecurityConfiguration(
+                mock(UserRepository.class),
+                mock(TokenService.class)
+        );
+
+        UrlBasedCorsConfigurationSource source = (UrlBasedCorsConfigurationSource) config.corsConfigurationSource(
+                List.of(" http://localhost:5173 ", "  ", "", "https://app.e-akademik.pl ")
+        );
+        CorsConfiguration corsConfiguration = source.getCorsConfigurations().get("/**");
+
+        assertThat(corsConfiguration).isNotNull();
+        assertThat(corsConfiguration.getAllowedOrigins())
+                .containsExactly("http://localhost:5173", "https://app.e-akademik.pl");
+        assertThat(corsConfiguration.getAllowCredentials()).isTrue();
     }
 
     @Test
