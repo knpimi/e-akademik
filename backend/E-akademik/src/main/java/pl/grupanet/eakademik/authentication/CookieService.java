@@ -13,6 +13,21 @@ public class CookieService {
     private final String sameSite;
 
     public CookieService(@Value("${cookie.secure:false}") boolean secure, @Value("${cookie.same-site:Lax}") String sameSite) {
+        this.sameSite = normalizeSameSiteString(sameSite, secure);
+        this.secure = secure;
+    }
+
+    public Cookie createJwtCookie(String token, int maxAgeSeconds) {
+        Cookie cookie = new Cookie("jwt_token", token);
+        cookie.setHttpOnly(true);
+        cookie.setPath("/");
+        cookie.setMaxAge(maxAgeSeconds);
+        cookie.setSecure(secure);
+        cookie.setAttribute("SameSite", sameSite);
+        return cookie;
+    }
+
+    public static String normalizeSameSiteString(String sameSite, boolean secure) {
         if(sameSite == null) throw new IllegalArgumentException("SameSite cannot be null");
 
         switch(sameSite.trim().toLowerCase(Locale.ROOT)) {
@@ -30,17 +45,6 @@ public class CookieService {
         }
         if(sameSite.equalsIgnoreCase("None") && !secure) throw new IllegalArgumentException("SameSite=None requires Secure=true");
 
-        this.secure = secure;
-        this.sameSite = sameSite;
-    }
-
-    public Cookie createJwtCookie(String token, int maxAgeSeconds) {
-        Cookie cookie = new Cookie("jwt_token", token);
-        cookie.setHttpOnly(true);
-        cookie.setPath("/");
-        cookie.setMaxAge(maxAgeSeconds);
-        cookie.setSecure(secure);
-        cookie.setAttribute("SameSite", sameSite);
-        return cookie;
+        return sameSite;
     }
 }

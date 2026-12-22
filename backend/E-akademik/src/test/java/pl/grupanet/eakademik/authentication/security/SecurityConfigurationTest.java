@@ -42,6 +42,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import static pl.grupanet.eakademik.authentication.security.CsrfTestSupport.doubleSubmitCsrf;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -140,11 +141,11 @@ class SecurityConfigurationTest {
         assertThat(jwtFilterIndex).isLessThan(authorizationFilterIndex);
     }
 
-    // --- 2. Public authentication endpoints and CSRF disabled ---
+    // --- 2. Public authentication endpoints and CSRF protection ---
 
     @Test
     @WithAnonymousUser
-    void shouldAllowAnonymousLoginWithoutCsrfToken() throws Exception {
+    void shouldAllowAnonymousLoginWithoutCsrfTokenAndEmitXsrfCookie() throws Exception {
         when(authService.loginUser(any(), any())).thenReturn("dummy-token");
         when(cookieService.createJwtCookie(any(), anyInt()))
                 .thenReturn(new Cookie("jwt_token", "dummy"));
@@ -153,17 +154,88 @@ class SecurityConfigurationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(VALID_LOGIN_PAYLOAD))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.token").value("dummy-token"));
+                .andExpect(jsonPath("$.token").value("dummy-token"))
+                .andExpect(cookie().exists("XSRF-TOKEN"))
+                .andExpect(cookie().httpOnly("XSRF-TOKEN", false))
+                .andExpect(cookie().secure("XSRF-TOKEN", false))
+                .andExpect(cookie().sameSite("XSRF-TOKEN", "Lax"))
+                .andExpect(cookie().path("XSRF-TOKEN", "/"));
     }
 
     @Test
     @WithAnonymousUser
-    void shouldAllowAnonymousLogoutWithoutCsrfToken() throws Exception {
+    void shouldRejectLogoutWithoutCsrfToken() throws Exception {
+        mockMvc.perform(post(API_URL + "auth/logout"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithAnonymousUser
+    void shouldAllowLogoutWithValidDoubleSubmitCsrfToken() throws Exception {
         when(cookieService.createJwtCookie(isNull(), eq(0)))
                 .thenReturn(new Cookie("jwt_token", ""));
 
-        mockMvc.perform(post(API_URL + "auth/logout"))
+        mockMvc.perform(post(API_URL + "auth/logout")
+                        .cookie(new Cookie("XSRF-TOKEN", "valid-csrf-token"))
+                        .header("X-XSRF-TOKEN", "valid-csrf-token"))
                 .andExpect(status().isNoContent());
+    }
+
+    @Test
+    @WithMockUser(roles = "STAFF")
+    void shouldRejectMutatingRequestWithoutCsrfToken() throws Exception {
+        mockMvc.perform(post(API_URL + "auth/register/resident")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_RESIDENT_PAYLOAD))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(roles = "STAFF")
+    void shouldRejectMutatingRequestWithMismatchedCsrfToken() throws Exception {
+        mockMvc.perform(post(API_URL + "auth/register/resident")
+                        .cookie(new Cookie("XSRF-TOKEN", "cookie-token"))
+                        .header("X-XSRF-TOKEN", "different-header-token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_RESIDENT_PAYLOAD))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(roles = "STAFF")
+    void shouldAllowMutatingRequestWithMatchingDoubleSubmitCsrfToken() throws Exception {
+        when(authService.registerResident(any(), any())).thenReturn(new ResidentId(UUID.randomUUID()));
+
+        mockMvc.perform(post(API_URL + "auth/register/resident")
+                        .cookie(new Cookie("XSRF-TOKEN", "matching-token"))
+                        .header("X-XSRF-TOKEN", "matching-token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_RESIDENT_PAYLOAD))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
+    @WithMockUser(roles = "STAFF")
+    void shouldBypassCsrfForNonBlankBearerAuthorizationHeader() throws Exception {
+        when(authService.registerResident(any(), any())).thenReturn(new ResidentId(UUID.randomUUID()));
+
+        mockMvc.perform(post(API_URL + "auth/register/resident")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer some.jwt.token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_RESIDENT_PAYLOAD))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
+    @WithMockUser(roles = "STAFF")
+    void shouldNotBypassCsrfForBlankOrNonBearerAuthorizationHeaders() throws Exception {
+        for (String invalidHeader : List.of("Bearer ", "Bearer    ", "Bearer", "Basic dXNlcjpwYXNz")) {
+            mockMvc.perform(post(API_URL + "auth/register/resident")
+                            .header(HttpHeaders.AUTHORIZATION, invalidHeader)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(VALID_RESIDENT_PAYLOAD))
+                    .andExpect(status().isForbidden());
+        }
     }
 
     // --- 3. Access rules for /auth/register/resident (STAFF only) ---
@@ -174,6 +246,7 @@ class SecurityConfigurationTest {
         when(authService.registerResident(any(), any())).thenReturn(new ResidentId(UUID.randomUUID()));
 
         mockMvc.perform(post(API_URL + "auth/register/resident")
+                        .with(doubleSubmitCsrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(VALID_RESIDENT_PAYLOAD))
                 .andExpect(status().isCreated());
@@ -183,6 +256,7 @@ class SecurityConfigurationTest {
     @WithMockUser(roles = "ADMIN")
     void shouldForbidResidentRegistrationForAdminRole() throws Exception {
         mockMvc.perform(post(API_URL + "auth/register/resident")
+                        .with(doubleSubmitCsrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(VALID_RESIDENT_PAYLOAD))
                 .andExpect(status().isForbidden());
@@ -192,6 +266,7 @@ class SecurityConfigurationTest {
     @WithMockUser(roles = "RESIDENT")
     void shouldForbidResidentRegistrationForResidentRole() throws Exception {
         mockMvc.perform(post(API_URL + "auth/register/resident")
+                        .with(doubleSubmitCsrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(VALID_RESIDENT_PAYLOAD))
                 .andExpect(status().isForbidden());
@@ -201,6 +276,7 @@ class SecurityConfigurationTest {
     @WithAnonymousUser
     void shouldForbidResidentRegistrationForAnonymousUser() throws Exception {
         mockMvc.perform(post(API_URL + "auth/register/resident")
+                        .with(doubleSubmitCsrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(VALID_RESIDENT_PAYLOAD))
                 .andExpect(status().isForbidden());
@@ -214,6 +290,7 @@ class SecurityConfigurationTest {
         when(authService.registerStaff(any(), any())).thenReturn(new StaffId(UUID.randomUUID()));
 
         mockMvc.perform(post(API_URL + "auth/register/staff")
+                        .with(doubleSubmitCsrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(VALID_STAFF_PAYLOAD))
                 .andExpect(status().isCreated());
@@ -223,6 +300,7 @@ class SecurityConfigurationTest {
     @WithMockUser(roles = "STAFF")
     void shouldForbidStaffRegistrationForStaffRole() throws Exception {
         mockMvc.perform(post(API_URL + "auth/register/staff")
+                        .with(doubleSubmitCsrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(VALID_STAFF_PAYLOAD))
                 .andExpect(status().isForbidden());
@@ -232,6 +310,7 @@ class SecurityConfigurationTest {
     @WithMockUser(roles = "RESIDENT")
     void shouldForbidStaffRegistrationForResidentRole() throws Exception {
         mockMvc.perform(post(API_URL + "auth/register/staff")
+                        .with(doubleSubmitCsrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(VALID_STAFF_PAYLOAD))
                 .andExpect(status().isForbidden());
@@ -241,6 +320,7 @@ class SecurityConfigurationTest {
     @WithAnonymousUser
     void shouldForbidStaffRegistrationForAnonymousUser() throws Exception {
         mockMvc.perform(post(API_URL + "auth/register/staff")
+                        .with(doubleSubmitCsrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(VALID_STAFF_PAYLOAD))
                 .andExpect(status().isForbidden());
@@ -332,6 +412,33 @@ class SecurityConfigurationTest {
 
             disabledSwaggerMockMvc.perform(get("/swagger-ui/index.html"))
                     .andExpect(status().isForbidden());
+        }
+    }
+
+    // --- 7. Prod-like secure & strict SameSite CSRF cookie ---
+
+    @Nested
+    @SpringBootTest
+    @AutoConfigureMockMvc
+    @TestPropertySource(properties = {
+            "cookie.secure=true",
+            "cookie.same-site=strict"
+    })
+    class SecureStrictCookieSecurityTest {
+
+        @Autowired
+        private MockMvc secureMockMvc;
+
+        @Test
+        @WithAnonymousUser
+        void shouldEmitSecureStrictXsrfCookieWhenConfigured() throws Exception {
+            secureMockMvc.perform(get("/v3/api-docs"))
+                    .andExpect(status().isOk())
+                    .andExpect(cookie().exists("XSRF-TOKEN"))
+                    .andExpect(cookie().httpOnly("XSRF-TOKEN", false))
+                    .andExpect(cookie().secure("XSRF-TOKEN", true))
+                    .andExpect(cookie().sameSite("XSRF-TOKEN", "Strict"))
+                    .andExpect(cookie().path("XSRF-TOKEN", "/"));
         }
     }
 }
