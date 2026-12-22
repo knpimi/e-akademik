@@ -2,6 +2,7 @@ package pl.grupanet.eakademik.controllers;
 
 import com.fasterxml.jackson.databind.exc.ValueInstantiationException;
 import io.swagger.v3.oas.annotations.Hidden;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -42,5 +43,11 @@ public class GlobalExceptionsHandlers {
     @ExceptionHandler(AccessDeniedException.class)
     ResponseEntity<String> handleForbidden(AccessDeniedException e) {
         return ResponseEntity.status(HttpStatus.FORBIDDEN).body(e.getMessage());
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    ResponseEntity<String> handleDataIntegrityViolation(DataIntegrityViolationException e) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body("Resource already exists or conflicts with existing data");
     }
 }

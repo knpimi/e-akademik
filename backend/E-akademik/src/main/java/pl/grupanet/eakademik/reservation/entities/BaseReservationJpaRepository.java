@@ -33,15 +33,7 @@ public interface BaseReservationJpaRepository<E extends BaseReservationEntity>
             @Param("slot") int slot,
             @Param("date") LocalDate date
     );
-
-    List<E> findAllById_UniversityNameAndId_DormitoryNameAndId_RoomNumberAndId_SlotNumberAndId_ReservationDate(
-            UniversityNames universityName,
-            String dormitoryName,
-            String roomNumber,
-            Integer slotNumber,
-            LocalDate reservationDate
-    );
-
+    
     List<E> findAllById_UniversityNameAndId_DormitoryNameAndId_SlotNumberInAndStatusInAndId_ReservationDateIn(
             UniversityNames universityName,
             String dormitoryName,
