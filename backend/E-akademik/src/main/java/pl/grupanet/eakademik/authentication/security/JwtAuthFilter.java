@@ -35,7 +35,7 @@ class JwtAuthFilter extends OncePerRequestFilter {
         if (authorizationToken != null && SecurityContextHolder.getContext().getAuthentication() == null) {
             try {
                 ParsedToken parsedToken = tokenService.parseToken(authorizationToken);
-                if (parsedToken != null && parsedToken.userId() != null && parsedToken.role() != null) {
+                if (parsedToken != null) {
                     SimpleGrantedAuthority authority =
                             new SimpleGrantedAuthority("ROLE_" + parsedToken.role().name());
                     SecurityContextHolder.getContext().setAuthentication(
