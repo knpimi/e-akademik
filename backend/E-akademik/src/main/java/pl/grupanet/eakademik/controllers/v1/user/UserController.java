@@ -210,7 +210,7 @@ class UserController {
         if(authentication != null && authentication.getAuthorities() != null) {
             Collection<? extends GrantedAuthority> grantedAuthorities = authentication.getAuthorities();
             for (GrantedAuthority grantedAuthority : grantedAuthorities) {
-                if (("ROLE_" + Role.STAFF.name()).equals(grantedAuthority.getAuthority()) || ("ROLE_" + Role.ADMIN.name()).equals(grantedAuthority.getAuthority()))
+                if (Role.STAFF.asAuthority().equals(grantedAuthority.getAuthority()) || Role.ADMIN.asAuthority().equals(grantedAuthority.getAuthority()))
                     return;
             }
         }
