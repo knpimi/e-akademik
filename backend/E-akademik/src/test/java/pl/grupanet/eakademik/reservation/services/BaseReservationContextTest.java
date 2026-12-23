@@ -7,6 +7,7 @@ import org.commons.time.TimeSlot;
 import org.junit.jupiter.api.Test;
 import pl.grupanet.eakademik.dormitory.DormitorySpecification;
 import pl.grupanet.eakademik.reservation.ReservationId;
+import pl.grupanet.eakademik.user.UserProfileNotFoundException;
 import pl.grupanet.eakademik.user.dto.ResidentDto;
 
 import java.time.LocalDateTime;
@@ -68,7 +69,7 @@ class BaseReservationContextTest {
         BaseReservationContext context = new BaseReservationContext(userRepo, dormitoryRepo);
 
         assertThatThrownBy(() -> context.prepareContext(UUID.randomUUID(), LocalDateTime.of(2026, 11, 23, 10, 0), "101A", 0))
-                .isInstanceOf(IllegalStateException.class)
+                .isInstanceOf(UserProfileNotFoundException.class)
                 .hasMessageContaining("Resident not found");
 
         assertThat(dormitoryRepo.getCalls).isZero();

@@ -18,6 +18,7 @@ import pl.grupanet.eakademik.reservation.ReservationId;
 import pl.grupanet.eakademik.reservation.ReservationRepository;
 import pl.grupanet.eakademik.reservation.dto.ReservationStatus;
 import pl.grupanet.eakademik.reservation.dto.TermSnapshot;
+import pl.grupanet.eakademik.user.UserProfileNotFoundException;
 import pl.grupanet.eakademik.user.UserProfileRepository;
 import pl.grupanet.eakademik.user.dto.ResidentDto;
 import pl.grupanet.eakademik.user.dto.StaffDto;
@@ -115,7 +116,7 @@ final class ReservationTestFixtures {
             findByResidentIdCalls++;
             ResidentDto found = residents.get(residentId);
             if (found == null) {
-                throw new IllegalStateException("Resident not found: " + residentId);
+                throw new UserProfileNotFoundException("Resident not found: " + residentId);
             }
             return found;
         }
@@ -137,7 +138,7 @@ final class ReservationTestFixtures {
             findByStaffIdCalls++;
             StaffDto found = staffMembers.get(staffId);
             if (found == null) {
-                throw new IllegalStateException("Staff not found: " + staffId);
+                throw new UserProfileNotFoundException("Staff not found: " + staffId);
             }
             return found;
         }
