@@ -118,7 +118,7 @@ class ReservationQueryService {
             return ReservationScheduleResult.emptyFor(uniqueDates.keySet(), rooms);
         }
 
-        ReservationSchedule schedule = ReservationSchedule.plan(
+        ReservationSchedule schedule = new ReservationSchedule(
                 viewer.dormitoryId(),
                 uniqueDates,
                 rooms,

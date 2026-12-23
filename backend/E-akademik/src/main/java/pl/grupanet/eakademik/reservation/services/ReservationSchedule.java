@@ -141,23 +141,11 @@ class ReservationSchedule {
     private final List<RoomDatePlan> plans;
     private final Set<SlotNumber> allSlotNumbers;
 
-    private ReservationSchedule(DormitoryId dormitoryId,
-                                Set<LocalDate> dates,
-                                Set<ReservationStatus> requestedStatuses,
-                                List<RoomDatePlan> plans,
-                                Set<SlotNumber> allSlotNumbers) {
-        this.dormitoryId = dormitoryId;
-        this.dates = Collections.unmodifiableSet(new LinkedHashSet<>(dates));
-        this.requestedStatuses = Set.copyOf(requestedStatuses);
-        this.plans = List.copyOf(plans);
-        this.allSlotNumbers = Collections.unmodifiableSet(new LinkedHashSet<>(allSlotNumbers));
-    }
-
-    static ReservationSchedule plan(@NonNull DormitoryId dormitoryId,
-                                    @NonNull Map<LocalDate, LocalDateTime> uniqueDates,
-                                    @NonNull List<RoomNumber> rooms,
-                                    @NonNull SlotsRoomSpecification slotsRoomSpecification,
-                                    @NonNull Set<ReservationStatus> requestedStatuses) {
+    ReservationSchedule(@NonNull DormitoryId dormitoryId,
+                        @NonNull Map<LocalDate, LocalDateTime> uniqueDates,
+                        @NonNull List<RoomNumber> rooms,
+                        @NonNull SlotsRoomSpecification slotsRoomSpecification,
+                        @NonNull Set<ReservationStatus> requestedStatuses) {
         if (uniqueDates.isEmpty()) {
             throw new IllegalArgumentException("Schedule dates cannot be empty");
         }
@@ -170,8 +158,8 @@ class ReservationSchedule {
         validateNoNullElements(rooms, "Schedule rooms");
         List<RoomNumber> distinctRooms = rooms.stream().distinct().toList();
 
-        List<RoomDatePlan> plans = new ArrayList<>();
-        Set<SlotNumber> allSlotNumbers = new LinkedHashSet<>();
+        List<RoomDatePlan> plannedRoomDates = new ArrayList<>();
+        Set<SlotNumber> collectedSlotNumbers = new LinkedHashSet<>();
 
         for (Map.Entry<LocalDate, LocalDateTime> dateEntry : uniqueDates.entrySet()) {
             LocalDate date = dateEntry.getKey();
@@ -187,18 +175,16 @@ class ReservationSchedule {
                         .getCalculatorByRoomName(roomNumber)
                         .choose(dateTime);
                 List<SlotNumber> slotIds = slotsCalculator.generateSlotIds();
-                allSlotNumbers.addAll(slotIds);
-                plans.add(new RoomDatePlan(date, roomNumber, slotsCalculator, slotIds));
+                collectedSlotNumbers.addAll(slotIds);
+                plannedRoomDates.add(new RoomDatePlan(date, roomNumber, slotsCalculator, slotIds));
             }
         }
 
-        return new ReservationSchedule(
-                dormitoryId,
-                uniqueDates.keySet(),
-                requestedStatuses,
-                plans,
-                allSlotNumbers
-        );
+        this.dormitoryId = dormitoryId;
+        this.dates = Collections.unmodifiableSet(new LinkedHashSet<>(uniqueDates.keySet()));
+        this.requestedStatuses = Set.copyOf(requestedStatuses);
+        this.plans = List.copyOf(plannedRoomDates);
+        this.allSlotNumbers = Collections.unmodifiableSet(collectedSlotNumbers);
     }
 
     boolean hasSlotsToFetch() {

@@ -40,7 +40,7 @@ class ReservationScheduleTest {
         RoomNumber room411 = new RoomNumber("411");
         SlotsRoomSpecification spec = slotsRoomSpec("211", "411");
 
-        ReservationSchedule schedule = ReservationSchedule.plan(
+        ReservationSchedule schedule = new ReservationSchedule(
                 ds1, uniqueDates, List.of(room211, room211, room411), spec, Set.of(ReservationStatus.OPEN)
         );
 
@@ -55,7 +55,7 @@ class ReservationScheduleTest {
     void shouldRequestOnlyAcceptedFromDbWhenOnlyAcceptedStatusIsRequested() {
         DormitoryId ds1 = dormitoryId("DS1");
         LocalDateTime monday = LocalDateTime.of(2026, 11, 23, 8, 0);
-        ReservationSchedule schedule = ReservationSchedule.plan(
+        ReservationSchedule schedule = new ReservationSchedule(
                 ds1,
                 Map.of(monday.toLocalDate(), monday),
                 List.of(new RoomNumber("211")),
@@ -70,7 +70,7 @@ class ReservationScheduleTest {
     void shouldReportNoSlotsToFetchWhenSelectedDateHasNoSlots() {
         DormitoryId ds1 = dormitoryId("DS1");
         LocalDateTime sunday = LocalDateTime.of(2026, 11, 22, 8, 0);
-        ReservationSchedule schedule = ReservationSchedule.plan(
+        ReservationSchedule schedule = new ReservationSchedule(
                 ds1,
                 Map.of(sunday.toLocalDate(), sunday),
                 List.of(new RoomNumber("211")),
@@ -98,7 +98,7 @@ class ReservationScheduleTest {
         TermSnapshot snap1 = new TermSnapshot(slot0Id, ReservationStatus.RESERVED, date, r1.id(), null);
         TermSnapshot snap2 = new TermSnapshot(slot0Id, ReservationStatus.RESERVED, date, r2.id(), null);
 
-        ReservationSchedule sharedSchedule = ReservationSchedule.plan(
+        ReservationSchedule sharedSchedule = new ReservationSchedule(
                 ds1, Map.of(date, monday), List.of(room211), slotsRoomSpec("211"), Set.of(ReservationStatus.values())
         );
 
@@ -128,7 +128,7 @@ class ReservationScheduleTest {
                 .toRoomReservations(date, room211);
         assertThat(residentDtos.get(0).reservedBy()).containsExactly(r1.toCommonDto());
 
-        ReservationSchedule openOnlySchedule = ReservationSchedule.plan(
+        ReservationSchedule openOnlySchedule = new ReservationSchedule(
                 ds1, Map.of(date, monday), List.of(room211), slotsRoomSpec("211"), Set.of(ReservationStatus.OPEN)
         );
         List<ReservationDTO> openOnlyDtos = openOnlySchedule
@@ -155,7 +155,7 @@ class ReservationScheduleTest {
         TermSnapshot leftoverReserved = new TermSnapshot(slot0Id, ReservationStatus.RESERVED, date, rejectedResident.id(), null);
         TermSnapshot accepted = new TermSnapshot(slot0Id, ReservationStatus.ACCEPTED, date, acceptedResident.id(), staffDto.id());
 
-        ReservationSchedule schedule = ReservationSchedule.plan(
+        ReservationSchedule schedule = new ReservationSchedule(
                 ds1, Map.of(date, monday), List.of(room211), slotsRoomSpec("211"), Set.of(ReservationStatus.ACCEPTED, ReservationStatus.RESERVED)
         );
         ReservationSchedule.Resolved staffResolved = schedule.resolve(
@@ -187,22 +187,22 @@ class ReservationScheduleTest {
         RoomNumber room211 = new RoomNumber("211");
         SlotsRoomSpecification spec = slotsRoomSpec("211");
 
-        assertThatThrownBy(() -> ReservationSchedule.plan(ds1, Map.of(), List.of(room211), spec, Set.of(ReservationStatus.OPEN)))
+        assertThatThrownBy(() -> new ReservationSchedule(ds1, Map.of(), List.of(room211), spec, Set.of(ReservationStatus.OPEN)))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("empty");
 
-        assertThatThrownBy(() -> ReservationSchedule.plan(ds1, Map.of(monday.toLocalDate(), monday), List.of(room211), spec, Set.of()))
+        assertThatThrownBy(() -> new ReservationSchedule(ds1, Map.of(monday.toLocalDate(), monday), List.of(room211), spec, Set.of()))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("empty");
 
-        assertThatThrownBy(() -> ReservationSchedule.plan(ds1, Map.of(monday.toLocalDate(), monday), Collections.singletonList(null), spec, Set.of(ReservationStatus.OPEN)))
+        assertThatThrownBy(() -> new ReservationSchedule(ds1, Map.of(monday.toLocalDate(), monday), Collections.singletonList(null), spec, Set.of(ReservationStatus.OPEN)))
                 .isInstanceOf(IllegalArgumentException.class);
 
-        assertThatThrownBy(() -> ReservationSchedule.plan(ds1, Map.of(monday.toLocalDate(), monday), List.of(room211), spec, Collections.singleton(null)))
+        assertThatThrownBy(() -> new ReservationSchedule(ds1, Map.of(monday.toLocalDate(), monday), List.of(room211), spec, Collections.singleton(null)))
                 .isInstanceOf(IllegalArgumentException.class);
 
         Map<LocalDate, LocalDateTime> mismatchedDates = Map.of(monday.toLocalDate(), monday.plusDays(1));
-        assertThatThrownBy(() -> ReservationSchedule.plan(ds1, mismatchedDates, List.of(room211), spec, Set.of(ReservationStatus.OPEN)))
+        assertThatThrownBy(() -> new ReservationSchedule(ds1, mismatchedDates, List.of(room211), spec, Set.of(ReservationStatus.OPEN)))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("does not match");
 
@@ -211,7 +211,7 @@ class ReservationScheduleTest {
             LocalDateTime dt = monday.plusDays(i);
             tooManyDates.put(dt.toLocalDate(), dt);
         }
-        assertThatThrownBy(() -> ReservationSchedule.plan(ds1, tooManyDates, List.of(room211), spec, Set.of(ReservationStatus.OPEN)))
+        assertThatThrownBy(() -> new ReservationSchedule(ds1, tooManyDates, List.of(room211), spec, Set.of(ReservationStatus.OPEN)))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining(String.valueOf(AppReservationService.MAX_DATES_PER_REQUEST));
     }
@@ -224,7 +224,7 @@ class ReservationScheduleTest {
         LocalDate date = monday.toLocalDate();
         RoomNumber room211 = new RoomNumber("211");
 
-        ReservationSchedule schedule = ReservationSchedule.plan(
+        ReservationSchedule schedule = new ReservationSchedule(
                 ds1, Map.of(date, monday), List.of(room211), slotsRoomSpec("211"), Set.of(ReservationStatus.OPEN)
         );
 
