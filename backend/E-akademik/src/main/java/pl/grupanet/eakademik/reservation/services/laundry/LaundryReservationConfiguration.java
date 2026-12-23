@@ -22,8 +22,6 @@ public class LaundryReservationConfiguration {
 
     @Bean
     public LaundryReservationService laundryReservationService() {
-        ReservationContext reservationContext = new ReservationContext(userProfileRepository, dormitoryRepository);
-        return new AppLaundryReservationService(userProfileRepository, laundryReservationRepository, reservationContext,
-                dormitoryRepository);
+        return new AppLaundryReservationService(userProfileRepository, laundryReservationRepository, dormitoryRepository);
     }
 }
