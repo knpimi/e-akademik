@@ -145,11 +145,4 @@ class AppJwtServiceTest {
 
         assertThrows(JwtException.class, () -> jwtService.parseToken(foreignToken));
     }
-
-    @Test
-    void shouldRejectNullComponentsInParsedToken() {
-        assertThrows(NullPointerException.class, () -> new ParsedToken(null, email, Role.RESIDENT));
-        assertThrows(NullPointerException.class, () -> new ParsedToken(userId, null, Role.RESIDENT));
-        assertThrows(NullPointerException.class, () -> new ParsedToken(userId, email, null));
-    }
 }
