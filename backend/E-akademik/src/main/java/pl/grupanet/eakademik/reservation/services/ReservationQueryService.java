@@ -114,6 +114,10 @@ class ReservationQueryService {
         Set<ReservationStatus> effectiveStatuses = normalizeStatuses(statuses);
         Map<LocalDate, LocalDateTime> uniqueDates = deduplicateByDate(reservationDates);
 
+        if (effectiveStatuses.isEmpty() || uniqueDates.isEmpty()) {
+            return ReservationScheduleResult.emptyFor(uniqueDates.keySet(), rooms);
+        }
+
         ReservationSchedule schedule = ReservationSchedule.plan(
                 viewer.dormitoryId(),
                 uniqueDates,
@@ -121,10 +125,6 @@ class ReservationQueryService {
                 slotsSpecificationExtractor.apply(specification),
                 effectiveStatuses
         );
-
-        if (!schedule.hasWork()) {
-            return schedule.emptyResult();
-        }
 
         List<TermSnapshot> termSnapshots = schedule.hasSlotsToFetch()
                 ? reservationRepository.findAllTermsForSlotAndDate(
