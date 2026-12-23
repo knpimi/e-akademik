@@ -34,6 +34,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static pl.grupanet.eakademik.authentication.security.CsrfTestSupport.doubleSubmitCsrf;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -91,6 +92,7 @@ class LaundryReservationControllerTest {
         LaundryReservationRequest request = new LaundryReservationRequest(DATE_1, "211", 0);
 
         mockMvc.perform(post(API_URL)
+                        .with(doubleSubmitCsrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isForbidden());
@@ -111,12 +113,14 @@ class LaundryReservationControllerTest {
         // STAFF and ADMIN cannot reserve
         mockMvc.perform(post(API_URL)
                         .with(authAs(staffId, Role.STAFF))
+                        .with(doubleSubmitCsrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(reserveReq)))
                 .andExpect(status().isForbidden());
 
         mockMvc.perform(post(API_URL)
                         .with(authAs(adminId, Role.ADMIN))
+                        .with(doubleSubmitCsrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(reserveReq)))
                 .andExpect(status().isForbidden());
@@ -124,12 +128,14 @@ class LaundryReservationControllerTest {
         // RESIDENT and ADMIN cannot accept
         mockMvc.perform(post(API_URL + "/accept")
                         .with(authAs(residentId, Role.RESIDENT))
+                        .with(doubleSubmitCsrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(acceptReq)))
                 .andExpect(status().isForbidden());
 
         mockMvc.perform(post(API_URL + "/accept")
                         .with(authAs(adminId, Role.ADMIN))
+                        .with(doubleSubmitCsrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(acceptReq)))
                 .andExpect(status().isForbidden());
@@ -137,6 +143,7 @@ class LaundryReservationControllerTest {
         // STAFF cannot cancelByOwner; RESIDENT cannot cancelByStaff
         mockMvc.perform(delete(API_URL)
                         .with(authAs(staffId, Role.STAFF))
+                        .with(doubleSubmitCsrf())
                         .param("date", DATE_1.toString())
                         .param("roomNumber", "211")
                         .param("slotNumber", "0"))
@@ -144,6 +151,7 @@ class LaundryReservationControllerTest {
 
         mockMvc.perform(delete(API_URL + "/staff")
                         .with(authAs(residentId, Role.RESIDENT))
+                        .with(doubleSubmitCsrf())
                         .param("residentId", residentId.toString())
                         .param("date", DATE_1.toString())
                         .param("roomNumber", "211")
@@ -168,6 +176,7 @@ class LaundryReservationControllerTest {
         // Both residents reserve the SAME slot 0 in room 211
         mockMvc.perform(post(API_URL)
                         .with(authAs(resident1, Role.RESIDENT))
+                        .with(doubleSubmitCsrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(reserveSlot0)))
                 .andExpect(status().isCreated())
@@ -191,6 +200,7 @@ class LaundryReservationControllerTest {
 
         mockMvc.perform(post(API_URL)
                         .with(authAs(resident2, Role.RESIDENT))
+                        .with(doubleSubmitCsrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(reserveSlot0)))
                 .andExpect(status().isCreated())
@@ -246,6 +256,7 @@ class LaundryReservationControllerTest {
         StaffLaundryReservationRequest acceptReq = new StaffLaundryReservationRequest(resident1, DATE_1, "211", 0);
         mockMvc.perform(post(API_URL + "/accept")
                         .with(authAs(staff, Role.STAFF))
+                        .with(doubleSubmitCsrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(acceptReq)))
                 .andExpect(status().isOk())
@@ -300,6 +311,7 @@ class LaundryReservationControllerTest {
         // Resident 2 cancels their own unaccepted reservation on slot 0
         mockMvc.perform(delete(API_URL)
                         .with(authAs(resident2, Role.RESIDENT))
+                        .with(doubleSubmitCsrf())
                         .param("date", DATE_1.toString())
                         .param("roomNumber", "211")
                         .param("slotNumber", "0"))
@@ -309,6 +321,7 @@ class LaundryReservationControllerTest {
         // Staff cancels resident 1's accepted reservation on slot 0
         mockMvc.perform(delete(API_URL + "/staff")
                         .with(authAs(staff, Role.STAFF))
+                        .with(doubleSubmitCsrf())
                         .param("residentId", resident1.toString())
                         .param("date", DATE_1.toString())
                         .param("roomNumber", "211")
@@ -324,6 +337,7 @@ class LaundryReservationControllerTest {
         // Missing date in JSON body
         mockMvc.perform(post(API_URL)
                         .with(authAs(resident, Role.RESIDENT))
+                        .with(doubleSubmitCsrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"roomNumber\":\"211\",\"slotNumber\":0}"))
                 .andExpect(status().isBadRequest());
@@ -332,6 +346,7 @@ class LaundryReservationControllerTest {
         LaundryReservationRequest negativeSlot = new LaundryReservationRequest(DATE_1, "211", -1);
         mockMvc.perform(post(API_URL)
                         .with(authAs(resident, Role.RESIDENT))
+                        .with(doubleSubmitCsrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(negativeSlot)))
                 .andExpect(status().isBadRequest());
@@ -340,12 +355,14 @@ class LaundryReservationControllerTest {
         LaundryReservationRequest validReq = new LaundryReservationRequest(DATE_1, "211", 0);
         mockMvc.perform(post(API_URL)
                         .with(authAs(resident, Role.RESIDENT))
+                        .with(doubleSubmitCsrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(validReq)))
                 .andExpect(status().isCreated());
 
         mockMvc.perform(post(API_URL)
                         .with(authAs(resident, Role.RESIDENT))
+                        .with(doubleSubmitCsrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(validReq)))
                 .andExpect(status().isBadRequest());
