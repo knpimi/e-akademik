@@ -54,9 +54,9 @@ class ReservationQueryService {
         if (reservationDate == null) {
             throw new IllegalArgumentException("Reservation date is required");
         }
+        RoomNumber roomNumber = new RoomNumber(roomToReserveId);
         ReservationViewer viewer = viewerResolver.resolve(finderUUID);
         DormitorySpecification specification = dormitoryRepository.get(viewer.dormitoryId());
-        RoomNumber roomNumber = new RoomNumber(roomToReserveId);
 
         return fetchBatched(specification, viewer, List.of(reservationDate), List.of(roomNumber), statuses)
                 .toRoomReservations(reservationDate.toLocalDate(), roomNumber);
@@ -135,17 +135,17 @@ class ReservationQueryService {
                 )
                 : List.of();
 
-        schedule.resolve(termSnapshots, viewer, accessPolicy);
+        ReservationSchedule.Resolved resolved = schedule.resolve(termSnapshots, viewer, accessPolicy);
 
-        Map<ResidentId, ResidentDto> residentsById = schedule.requiredResidentIds().isEmpty()
+        Map<ResidentId, ResidentDto> residentsById = resolved.requiredResidentIds().isEmpty()
                 ? Map.of()
-                : userProfileRepository.findByResidentIds(schedule.requiredResidentIds());
+                : userProfileRepository.findByResidentIds(resolved.requiredResidentIds());
 
-        Map<StaffId, StaffDto> staffById = schedule.requiredStaffIds().isEmpty()
+        Map<StaffId, StaffDto> staffById = resolved.requiredStaffIds().isEmpty()
                 ? Map.of()
-                : userProfileRepository.findByStaffIds(schedule.requiredStaffIds());
+                : userProfileRepository.findByStaffIds(resolved.requiredStaffIds());
 
-        return schedule.toResult(residentsById, staffById, dtoFactory);
+        return resolved.toResult(residentsById, staffById, dtoFactory);
     }
 
     private Set<ReservationStatus> normalizeStatuses(List<ReservationStatus> statuses) {

@@ -28,16 +28,10 @@ class AppLaundryReservationServiceTest {
 
     @Test
     void shouldExtendAppReservationServiceAndImplementLaundryReservationService() {
-        UserProfileRepository stubUserRepo = new StubUserProfileRepository();
-        DormitoryRepository stubDormitoryRepo = new StubDormitoryRepository();
-        LaundryReservationRepository stubLaundryRepo = new StubLaundryReservationRepository();
-        ReservationContext reservationContext = new ReservationContext(stubUserRepo, stubDormitoryRepo);
-
         AppLaundryReservationService service = new AppLaundryReservationService(
-                stubUserRepo,
-                stubLaundryRepo,
-                reservationContext,
-                stubDormitoryRepo
+                new StubUserProfileRepository(),
+                new StubLaundryReservationRepository(),
+                new StubDormitoryRepository()
         );
 
         assertThat(service)

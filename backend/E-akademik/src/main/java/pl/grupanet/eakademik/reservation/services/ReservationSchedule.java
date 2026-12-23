@@ -22,7 +22,7 @@ import java.util.*;
 import java.util.stream.Collectors;
 
 /**
- * Aggregate coordinating slot planning, conflict/status resolution (ACCEPTED > RESERVED > OPEN),
+ * Immutable aggregate coordinating slot planning, conflict/status resolution (ACCEPTED > RESERVED > OPEN),
  * visibility filtering, and DTO projection across a non-empty set of dates and requested statuses in a dormitory.
  */
 class ReservationSchedule {
@@ -91,17 +91,63 @@ class ReservationSchedule {
         }
     }
 
+    static final class Resolved {
+        private final Set<LocalDate> dates;
+        private final List<ResolvedRoomDate> resolvedByPlan;
+        private final List<ResidentId> requiredResidentIds;
+        private final List<StaffId> requiredStaffIds;
+
+        private Resolved(Set<LocalDate> dates,
+                         List<ResolvedRoomDate> resolvedByPlan,
+                         Set<ResidentId> requiredResidentIds,
+                         Set<StaffId> requiredStaffIds) {
+            this.dates = dates;
+            this.resolvedByPlan = List.copyOf(resolvedByPlan);
+            this.requiredResidentIds = List.copyOf(requiredResidentIds);
+            this.requiredStaffIds = List.copyOf(requiredStaffIds);
+        }
+
+        List<ResidentId> requiredResidentIds() {
+            return requiredResidentIds;
+        }
+
+        List<StaffId> requiredStaffIds() {
+            return requiredStaffIds;
+        }
+
+        ReservationScheduleResult toResult(@NonNull Map<ResidentId, ResidentDto> residentsById,
+                                           @NonNull Map<StaffId, StaffDto> staffById,
+                                           @NonNull ReservationDtoMapper.Factory dtoFactory) {
+            HashMap<LocalDate, ReservationByRoomsDTO> resultsByDate = new LinkedHashMap<>();
+            for (LocalDate date : dates) {
+                resultsByDate.put(date, new ReservationByRoomsDTO(new HashMap<>()));
+            }
+
+            for (ResolvedRoomDate resolvedRoomDate : resolvedByPlan) {
+                RoomDatePlan plan = resolvedRoomDate.plan();
+                List<ReservationDTO> dtos = resolvedRoomDate.resolvedSlots().stream()
+                        .map(slot -> dtoFactory.toDto(
+                                slot.representative(),
+                                plan.slotsCalculator().calculateSlotHoursById(slot.representative().id().slotNumber()),
+                                slot.ownerIds().stream().map(residentsById::get).toList(),
+                                slot.representative().acceptedById() != null
+                                        ? staffById.get(slot.representative().acceptedById())
+                                        : null
+                        ))
+                        .toList();
+                resultsByDate.get(plan.date()).rooms().put(plan.roomNumber().toString(), dtos);
+            }
+
+            return new ReservationScheduleResult(resultsByDate);
+        }
+    }
+
     private final DormitoryId dormitoryId;
     private final Set<LocalDate> dates;
     private final List<RoomNumber> rooms;
     private final Set<ReservationStatus> requestedStatuses;
     private final List<RoomDatePlan> plans;
     private final Set<SlotNumber> allSlotNumbers;
-
-    private final List<ResolvedRoomDate> resolvedByPlan = new ArrayList<>();
-    private final Set<ResidentId> requiredResidentIds = new LinkedHashSet<>();
-    private final Set<StaffId> requiredStaffIds = new LinkedHashSet<>();
-    private boolean resolved;
 
     private ReservationSchedule(@NonNull DormitoryId dormitoryId,
                                 @NonNull Set<LocalDate> dates,
@@ -173,6 +219,11 @@ class ReservationSchedule {
         if (uniqueDates.isEmpty()) {
             throw new IllegalArgumentException("Schedule dates cannot be empty");
         }
+        if (uniqueDates.size() > AppReservationService.MAX_DATES_PER_REQUEST) {
+            throw new IllegalArgumentException(
+                    "Schedule dates exceed maximum allowed limit of " + AppReservationService.MAX_DATES_PER_REQUEST
+            );
+        }
         validateNonEmptyCollection(requestedStatuses, "Requested statuses");
         validateNoNullElements(rooms, "Schedule rooms");
         List<RoomNumber> distinctRooms = rooms.stream().distinct().toList();
@@ -185,6 +236,9 @@ class ReservationSchedule {
             LocalDateTime dateTime = dateEntry.getValue();
             if (date == null || dateTime == null) {
                 throw new IllegalArgumentException("Schedule dates cannot contain null entries");
+            }
+            if (!date.equals(dateTime.toLocalDate())) {
+                throw new IllegalArgumentException("Schedule date key does not match dateTime value: " + date);
             }
             for (RoomNumber roomNumber : distinctRooms) {
                 SlotsCalculator slotsCalculator = slotsRoomSpecification
@@ -225,9 +279,9 @@ class ReservationSchedule {
                 : List.of(ReservationStatus.ACCEPTED);
     }
 
-    void resolve(@NonNull List<TermSnapshot> termSnapshots,
-                 @NonNull ReservationViewer viewer,
-                 @NonNull ReservationAccessPolicy accessPolicy) {
+    Resolved resolve(@NonNull List<TermSnapshot> termSnapshots,
+                     @NonNull ReservationViewer viewer,
+                     @NonNull ReservationAccessPolicy accessPolicy) {
         validateNoNullElements(termSnapshots, "Term snapshots");
         if (!viewer.dormitoryId().equals(dormitoryId)) {
             throw new IllegalArgumentException("Viewer does not belong to schedule dormitory");
@@ -238,12 +292,12 @@ class ReservationSchedule {
             }
         }
 
-        resolvedByPlan.clear();
-        requiredResidentIds.clear();
-        requiredStaffIds.clear();
-
         Map<SlotKey, List<TermSnapshot>> snapshotsByKey = termSnapshots.stream()
                 .collect(Collectors.groupingBy(snapshot -> new SlotKey(snapshot.startDate(), snapshot.id())));
+
+        List<ResolvedRoomDate> resolvedByPlan = new ArrayList<>(plans.size());
+        Set<ResidentId> requiredResidentIds = new LinkedHashSet<>();
+        Set<StaffId> requiredStaffIds = new LinkedHashSet<>();
 
         for (RoomDatePlan plan : plans) {
             List<ResolvedSlot> resolvedSlots = new ArrayList<>();
@@ -253,13 +307,16 @@ class ReservationSchedule {
                 resolveSlot(expectedId, plan.date(), slotSnapshots, viewer, accessPolicy)
                         .ifPresent(resolvedSlot -> {
                             resolvedSlots.add(resolvedSlot);
-                            collectRequiredProfiles(resolvedSlot);
+                            requiredResidentIds.addAll(resolvedSlot.ownerIds());
+                            if (resolvedSlot.representative().acceptedById() != null) {
+                                requiredStaffIds.add(resolvedSlot.representative().acceptedById());
+                            }
                         });
             }
             resolvedByPlan.add(new ResolvedRoomDate(plan, resolvedSlots));
         }
 
-        this.resolved = true;
+        return new Resolved(dates, resolvedByPlan, requiredResidentIds, requiredStaffIds);
     }
 
     private Optional<ResolvedSlot> resolveSlot(ReservationId expectedId,
@@ -304,51 +361,6 @@ class ReservationSchedule {
         }
 
         return Optional.empty();
-    }
-
-    private void collectRequiredProfiles(ResolvedSlot resolvedSlot) {
-        requiredResidentIds.addAll(resolvedSlot.ownerIds());
-        if (resolvedSlot.representative().acceptedById() != null) {
-            requiredStaffIds.add(resolvedSlot.representative().acceptedById());
-        }
-    }
-
-    List<ResidentId> requiredResidentIds() {
-        return new ArrayList<>(requiredResidentIds);
-    }
-
-    List<StaffId> requiredStaffIds() {
-        return new ArrayList<>(requiredStaffIds);
-    }
-
-    ReservationScheduleResult toResult(@NonNull Map<ResidentId, ResidentDto> residentsById,
-                                       @NonNull Map<StaffId, StaffDto> staffById,
-                                       @NonNull ReservationDtoMapper.Factory dtoFactory) {
-        if (!resolved) {
-            throw new IllegalStateException("Schedule must be resolved before building result");
-        }
-
-        HashMap<LocalDate, ReservationByRoomsDTO> resultsByDate = new LinkedHashMap<>();
-        for (LocalDate date : dates) {
-            resultsByDate.put(date, new ReservationByRoomsDTO(new HashMap<>()));
-        }
-
-        for (ResolvedRoomDate resolvedRoomDate : resolvedByPlan) {
-            RoomDatePlan plan = resolvedRoomDate.plan();
-            List<ReservationDTO> dtos = resolvedRoomDate.resolvedSlots().stream()
-                    .map(slot -> dtoFactory.toDto(
-                            slot.representative(),
-                            plan.slotsCalculator().calculateSlotHoursById(slot.representative().id().slotNumber()),
-                            slot.ownerIds().stream().map(residentsById::get).toList(),
-                            slot.representative().acceptedById() != null
-                                    ? staffById.get(slot.representative().acceptedById())
-                                    : null
-                    ))
-                    .toList();
-            resultsByDate.get(plan.date()).rooms().put(plan.roomNumber().toString(), dtos);
-        }
-
-        return new ReservationScheduleResult(resultsByDate);
     }
 
     private static void validateNonEmptyCollection(Collection<?> collection, String name) {

@@ -104,6 +104,24 @@ class ReservationQueryServiceTest {
     }
 
     @Test
+    void shouldValidateBlankOrNullRoomBeforeCallingAnyRepository() {
+        InMemoryUserProfileRepository userRepo = new InMemoryUserProfileRepository();
+        InMemoryReservationRepository reservationRepo = new InMemoryReservationRepository();
+        InMemoryDormitoryRepository dormitoryRepo = new InMemoryDormitoryRepository();
+        ReservationQueryService service = createQueryService(userRepo, reservationRepo, dormitoryRepo);
+        LocalDateTime monday = LocalDateTime.of(2026, 11, 23, 8, 0);
+
+        assertThatThrownBy(() -> service.findForRoom(UUID.randomUUID(), monday, null, List.of(ReservationStatus.OPEN)))
+                .isInstanceOf(NullPointerException.class);
+        assertThatThrownBy(() -> service.findForRoom(UUID.randomUUID(), monday, "   ", List.of(ReservationStatus.OPEN)))
+                .isInstanceOf(IllegalArgumentException.class);
+
+        assertThat(userRepo.findByResidentIdCalls).isZero();
+        assertThat(dormitoryRepo.getCalls).isZero();
+        assertThat(reservationRepo.findAllTermsCalls).isZero();
+    }
+
+    @Test
     void shouldReturnEmptyMapWithoutQueryingWhenDatesListIsEmpty() {
         InMemoryUserProfileRepository userRepo = new InMemoryUserProfileRepository();
         InMemoryReservationRepository reservationRepo = new InMemoryReservationRepository();

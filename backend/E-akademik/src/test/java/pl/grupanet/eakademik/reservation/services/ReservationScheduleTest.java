@@ -83,7 +83,7 @@ class ReservationScheduleTest {
     }
 
     @Test
-    void shouldResolveOpenAndReservedSlotsWithVisibilityFiltering() {
+    void shouldResolveOpenAndReservedSlotsWithVisibilityFilteringWithoutMutatingSchedule() {
         DormitoryId ds1 = dormitoryId("DS1");
         LocalDateTime monday = LocalDateTime.of(2026, 11, 23, 8, 0);
         LocalDate date = monday.toLocalDate();
@@ -98,15 +98,22 @@ class ReservationScheduleTest {
         TermSnapshot snap1 = new TermSnapshot(slot0Id, ReservationStatus.RESERVED, date, r1.id(), null);
         TermSnapshot snap2 = new TermSnapshot(slot0Id, ReservationStatus.RESERVED, date, r2.id(), null);
 
-        ReservationSchedule staffSchedule = ReservationSchedule.plan(
+        ReservationSchedule sharedSchedule = ReservationSchedule.plan(
                 ds1, Map.of(date, monday), List.of(room211), slotsRoomSpec("211"), Set.of(ReservationStatus.values())
         );
-        staffSchedule.resolve(List.of(snap1, snap2), new ReservationViewer(staffDto.id().getIdAsUUID(), ds1, true), accessPolicy);
 
-        assertThat(staffSchedule.requiredResidentIds()).containsExactly(r1.id(), r2.id());
-        assertThat(staffSchedule.requiredStaffIds()).isEmpty();
+        ReservationSchedule.Resolved staffResolved = sharedSchedule.resolve(
+                List.of(snap1, snap2), new ReservationViewer(staffDto.id().getIdAsUUID(), ds1, true), accessPolicy
+        );
+        ReservationSchedule.Resolved residentResolved = sharedSchedule.resolve(
+                List.of(snap1, snap2), new ReservationViewer(r1.id().getIdAsUUID(), ds1, false), accessPolicy
+        );
 
-        List<ReservationDTO> staffDtos = staffSchedule
+        assertThat(staffResolved.requiredResidentIds()).containsExactly(r1.id(), r2.id());
+        assertThat(staffResolved.requiredStaffIds()).isEmpty();
+        assertThat(residentResolved.requiredResidentIds()).containsExactly(r1.id());
+
+        List<ReservationDTO> staffDtos = staffResolved
                 .toResult(Map.of(r1.id(), r1, r2.id(), r2), Map.of(), dtoMapper::toDto)
                 .toRoomReservations(date, room211);
         assertThat(staffDtos).hasSize(2);
@@ -116,13 +123,7 @@ class ReservationScheduleTest {
         assertThat(staffDtos.get(1).status()).isEqualTo(ReservationStatus.OPEN);
         assertThat(staffDtos.get(1).reservedBy()).isEmpty();
 
-        ReservationSchedule residentSchedule = ReservationSchedule.plan(
-                ds1, Map.of(date, monday), List.of(room211), slotsRoomSpec("211"), Set.of(ReservationStatus.values())
-        );
-        residentSchedule.resolve(List.of(snap1, snap2), new ReservationViewer(r1.id().getIdAsUUID(), ds1, false), accessPolicy);
-
-        assertThat(residentSchedule.requiredResidentIds()).containsExactly(r1.id());
-        List<ReservationDTO> residentDtos = residentSchedule
+        List<ReservationDTO> residentDtos = residentResolved
                 .toResult(Map.of(r1.id(), r1), Map.of(), dtoMapper::toDto)
                 .toRoomReservations(date, room211);
         assertThat(residentDtos.get(0).reservedBy()).containsExactly(r1.toCommonDto());
@@ -130,8 +131,8 @@ class ReservationScheduleTest {
         ReservationSchedule openOnlySchedule = ReservationSchedule.plan(
                 ds1, Map.of(date, monday), List.of(room211), slotsRoomSpec("211"), Set.of(ReservationStatus.OPEN)
         );
-        openOnlySchedule.resolve(List.of(snap1, snap2), new ReservationViewer(staffDto.id().getIdAsUUID(), ds1, true), accessPolicy);
         List<ReservationDTO> openOnlyDtos = openOnlySchedule
+                .resolve(List.of(snap1, snap2), new ReservationViewer(staffDto.id().getIdAsUUID(), ds1, true), accessPolicy)
                 .toResult(Map.of(), Map.of(), dtoMapper::toDto)
                 .toRoomReservations(date, room211);
         assertThat(openOnlyDtos).hasSize(1);
@@ -154,15 +155,17 @@ class ReservationScheduleTest {
         TermSnapshot leftoverReserved = new TermSnapshot(slot0Id, ReservationStatus.RESERVED, date, rejectedResident.id(), null);
         TermSnapshot accepted = new TermSnapshot(slot0Id, ReservationStatus.ACCEPTED, date, acceptedResident.id(), staffDto.id());
 
-        ReservationSchedule staffSchedule = ReservationSchedule.plan(
+        ReservationSchedule schedule = ReservationSchedule.plan(
                 ds1, Map.of(date, monday), List.of(room211), slotsRoomSpec("211"), Set.of(ReservationStatus.ACCEPTED, ReservationStatus.RESERVED)
         );
-        staffSchedule.resolve(List.of(leftoverReserved, accepted), new ReservationViewer(staffDto.id().getIdAsUUID(), ds1, true), accessPolicy);
+        ReservationSchedule.Resolved staffResolved = schedule.resolve(
+                List.of(leftoverReserved, accepted), new ReservationViewer(staffDto.id().getIdAsUUID(), ds1, true), accessPolicy
+        );
 
-        assertThat(staffSchedule.requiredResidentIds()).containsExactly(acceptedResident.id());
-        assertThat(staffSchedule.requiredStaffIds()).containsExactly(staffDto.id());
+        assertThat(staffResolved.requiredResidentIds()).containsExactly(acceptedResident.id());
+        assertThat(staffResolved.requiredStaffIds()).containsExactly(staffDto.id());
 
-        List<ReservationDTO> staffDtos = staffSchedule
+        List<ReservationDTO> staffDtos = staffResolved
                 .toResult(Map.of(acceptedResident.id(), acceptedResident), Map.of(staffDto.id(), staffDto), dtoMapper::toDto)
                 .toRoomReservations(date, room211);
         assertThat(staffDtos).hasSize(1);
@@ -170,16 +173,15 @@ class ReservationScheduleTest {
         assertThat(staffDtos.getFirst().reservedBy()).containsExactly(acceptedResident.toCommonDto());
         assertThat(staffDtos.getFirst().approvedBy()).isEqualTo(staffDto.toCommonDto());
 
-        ReservationSchedule rejectedSchedule = ReservationSchedule.plan(
-                ds1, Map.of(date, monday), List.of(room211), slotsRoomSpec("211"), Set.of(ReservationStatus.RESERVED, ReservationStatus.ACCEPTED)
+        ReservationSchedule.Resolved rejectedResolved = schedule.resolve(
+                List.of(leftoverReserved, accepted), new ReservationViewer(rejectedResident.id().getIdAsUUID(), ds1, false), accessPolicy
         );
-        rejectedSchedule.resolve(List.of(leftoverReserved, accepted), new ReservationViewer(rejectedResident.id().getIdAsUUID(), ds1, false), accessPolicy);
-        assertThat(rejectedSchedule.toResult(Map.of(), Map.of(), dtoMapper::toDto).toRoomReservations(date, room211))
+        assertThat(rejectedResolved.toResult(Map.of(), Map.of(), dtoMapper::toDto).toRoomReservations(date, room211))
                 .isEmpty();
     }
 
     @Test
-    void shouldRejectInvalidPlanArgumentsAndInvariants() {
+    void shouldRejectInvalidPlanArgumentsAndMismatchedDateEntries() {
         DormitoryId ds1 = dormitoryId("DS1");
         LocalDateTime monday = LocalDateTime.of(2026, 11, 23, 8, 0);
         RoomNumber room211 = new RoomNumber("211");
@@ -199,6 +201,11 @@ class ReservationScheduleTest {
         assertThatThrownBy(() -> ReservationSchedule.plan(ds1, Map.of(monday.toLocalDate(), monday), List.of(room211), spec, Collections.singleton(null)))
                 .isInstanceOf(IllegalArgumentException.class);
 
+        Map<LocalDate, LocalDateTime> mismatchedDates = Map.of(monday.toLocalDate(), monday.plusDays(1));
+        assertThatThrownBy(() -> ReservationSchedule.plan(ds1, mismatchedDates, List.of(room211), spec, Set.of(ReservationStatus.OPEN)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("does not match");
+
         Map<LocalDate, LocalDateTime> tooManyDates = new LinkedHashMap<>();
         for (int i = 0; i <= AppReservationService.MAX_DATES_PER_REQUEST; i++) {
             LocalDateTime dt = monday.plusDays(i);
@@ -210,7 +217,7 @@ class ReservationScheduleTest {
     }
 
     @Test
-    void shouldEnforceDormitoryBoundaryInResolveAndRequireResolveBeforeToResult() {
+    void shouldEnforceDormitoryBoundaryInResolve() {
         DormitoryId ds1 = dormitoryId("DS1");
         DormitoryId ds2 = dormitoryId("DS2");
         LocalDateTime monday = LocalDateTime.of(2026, 11, 23, 8, 0);
@@ -220,10 +227,6 @@ class ReservationScheduleTest {
         ReservationSchedule schedule = ReservationSchedule.plan(
                 ds1, Map.of(date, monday), List.of(room211), slotsRoomSpec("211"), Set.of(ReservationStatus.OPEN)
         );
-
-        assertThatThrownBy(() -> schedule.toResult(Map.of(), Map.of(), dtoMapper::toDto))
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("resolved");
 
         ReservationViewer wrongDormViewer = new ReservationViewer(UUID.randomUUID(), ds2, true);
         assertThatThrownBy(() -> schedule.resolve(List.of(), wrongDormViewer, accessPolicy))

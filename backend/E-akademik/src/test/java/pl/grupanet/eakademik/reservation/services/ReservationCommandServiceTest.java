@@ -150,4 +150,41 @@ class ReservationCommandServiceTest {
         assertThat(reservationRepo.acceptCalls).isZero();
         assertThat(reservationRepo.cancelByStaffCalls).isZero();
     }
+
+    @Test
+    void shouldRejectNullReservationDateBeforeCallingContextOrRepositories() {
+        InMemoryUserProfileRepository userRepo = new InMemoryUserProfileRepository();
+        InMemoryReservationRepository reservationRepo = new InMemoryReservationRepository();
+        AtomicInteger prepareCalls = new AtomicInteger();
+
+        ReservationCommandService service = new ReservationCommandService(
+                userRepo,
+                reservationRepo,
+                (u, d, r, s) -> {
+                    prepareCalls.incrementAndGet();
+                    return null;
+                },
+                (loadedStaff, dormId) -> {},
+                dtoMapper::toDto
+        );
+
+        UUID residentUuid = UUID.randomUUID();
+        UUID staffUuid = UUID.randomUUID();
+
+        assertThatThrownBy(() -> service.reserve(residentUuid, null, "211", 0))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> service.accept(residentUuid, staffUuid, null, "211", 0))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> service.cancelByStaff(residentUuid, staffUuid, null, "211", 0))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> service.cancelByOwner(residentUuid, null, "211", 0))
+                .isInstanceOf(IllegalArgumentException.class);
+
+        assertThat(prepareCalls.get()).isZero();
+        assertThat(userRepo.findByStaffIdCalls).isZero();
+        assertThat(reservationRepo.reserveCalls).isZero();
+        assertThat(reservationRepo.acceptCalls).isZero();
+        assertThat(reservationRepo.cancelByStaffCalls).isZero();
+        assertThat(reservationRepo.cancelByOwnerCalls).isZero();
+    }
 }

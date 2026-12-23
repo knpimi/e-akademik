@@ -26,8 +26,9 @@ public abstract class AppReservationService implements ReservationService {
 
     protected final UserProfileRepository userProfileRepository;
     protected final ReservationRepository reservationRepository;
-    protected final BaseReservationContext reservationContext;
     protected final DormitoryRepository dormitoryRepository;
+
+    private final BaseReservationContext reservationContext;
 
     private final ReservationAccessPolicy accessPolicy = new ReservationAccessPolicy();
     private final ReservationDtoMapper dtoMapper = new ReservationDtoMapper();

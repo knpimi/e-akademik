@@ -42,6 +42,7 @@ class ReservationCommandService {
 
     ReservationDTO reserve(UUID residentUUID, LocalDateTime reservationDate,
                            String roomToReserveId, int slotNumberId) {
+        validateReservationDate(reservationDate);
         ReservationContextSnapshot context = contextPreparer.prepare(
                 residentUUID, reservationDate, roomToReserveId, slotNumberId
         );
@@ -57,6 +58,7 @@ class ReservationCommandService {
 
     ReservationDTO accept(UUID residentUUID, UUID staffUUID, LocalDateTime reservationDate,
                           String roomToReserveId, int slotNumberId) {
+        validateReservationDate(reservationDate);
         ReservationContextSnapshot context = contextPreparer.prepare(
                 residentUUID, reservationDate, roomToReserveId, slotNumberId
         );
@@ -74,6 +76,7 @@ class ReservationCommandService {
 
     ReservationDTO cancelByStaff(UUID residentUUID, UUID staffUUID, LocalDateTime reservationDate,
                                  String roomToReserveId, int slotNumberId) {
+        validateReservationDate(reservationDate);
         ReservationContextSnapshot context = contextPreparer.prepare(
                 residentUUID, reservationDate, roomToReserveId, slotNumberId
         );
@@ -91,6 +94,7 @@ class ReservationCommandService {
 
     ReservationDTO cancelByOwner(UUID residentUUID, LocalDateTime reservationDate,
                                  String roomToReserveId, int slotNumberId) {
+        validateReservationDate(reservationDate);
         ReservationContextSnapshot context = contextPreparer.prepare(
                 residentUUID, reservationDate, roomToReserveId, slotNumberId
         );
@@ -102,6 +106,12 @@ class ReservationCommandService {
         );
 
         return dtoFactory.toDto(termSnapshot, context.timeSlot(), List.of(context.residentDto()), null);
+    }
+
+    private void validateReservationDate(LocalDateTime reservationDate) {
+        if (reservationDate == null) {
+            throw new IllegalArgumentException("Reservation date is required");
+        }
     }
 
     private StaffDto loadAuthorizedStaff(UUID staffUUID, DormitoryId reservationDormitoryId) {

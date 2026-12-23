@@ -9,8 +9,7 @@ class AppLaundryReservationService extends AppReservationService implements Laun
 
     AppLaundryReservationService(UserProfileRepository userProfileRepository,
                                  LaundryReservationRepository laundryReservationRepository,
-                                 ReservationContext reservationContext,
                                  DormitoryRepository dormitoryRepository) {
-        super(userProfileRepository, laundryReservationRepository, reservationContext, dormitoryRepository);
+        super(userProfileRepository, laundryReservationRepository, dormitoryRepository);
     }
 }
