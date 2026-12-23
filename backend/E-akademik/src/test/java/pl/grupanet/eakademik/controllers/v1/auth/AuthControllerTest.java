@@ -293,6 +293,43 @@ class AuthControllerTest {
     }
 
     @Test
+    void shouldNotFallbackToJwtCookieWhenInvalidBearerHeaderBypassesCsrf() throws Exception {
+        userRepository.save(new RegisteredUser(
+                UserId.generate(),
+                new Email("admin.csrf.invariant@example.com"),
+                passwordEncoder.encode("adminpass123"),
+                Role.ADMIN
+        ));
+
+        MvcResult loginResult = mockMvc.perform(post(API_URL + "auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new LoginRequest("admin.csrf.invariant@example.com", "adminpass123"))))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        Cookie jwtCookie = loginResult.getResponse().getCookie("jwt_token");
+        assertNotNull(jwtCookie);
+
+        RegisterStaffRequest staffRequest = new RegisterStaffRequest(
+                UniversityNames.POLITECHNIKA_KRAKOWSKA,
+                "Ds-3 Bartek",
+                "Staff",
+                "BypassAttempt",
+                "staff.csrf.bypass@example.com",
+                "password123"
+        );
+
+        mockMvc.perform(post(API_URL + "auth/register/staff")
+                        .cookie(jwtCookie)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer invalid.jwt.token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(staffRequest)))
+                .andExpect(status().isForbidden());
+
+        assertFalse(userRepository.existsByEmail(new Email("staff.csrf.bypass@example.com")));
+    }
+
+    @Test
     void shouldClearJwtCookieOnLogout() throws Exception {
         mockMvc.perform(post(API_URL + "auth/logout")
                         .with(doubleSubmitCsrf()))
