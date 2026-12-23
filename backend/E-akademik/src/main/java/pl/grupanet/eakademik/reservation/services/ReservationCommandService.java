@@ -1,5 +1,6 @@
 package pl.grupanet.eakademik.reservation.services;
 
+import lombok.NonNull;
 import org.commons.DormitoryId;
 import org.commons.users.StaffId;
 import pl.grupanet.eakademik.reservation.ReservationRepository;
@@ -27,11 +28,11 @@ class ReservationCommandService {
     private final BiConsumer<StaffDto, DormitoryId> staffDormitoryValidator;
     private final ReservationDtoMapper.Factory dtoFactory;
 
-    ReservationCommandService(UserProfileRepository userProfileRepository,
-                              ReservationRepository reservationRepository,
-                              ContextPreparer contextPreparer,
-                              BiConsumer<StaffDto, DormitoryId> staffDormitoryValidator,
-                              ReservationDtoMapper.Factory dtoFactory) {
+    ReservationCommandService(@NonNull UserProfileRepository userProfileRepository,
+                              @NonNull ReservationRepository reservationRepository,
+                              @NonNull ContextPreparer contextPreparer,
+                              @NonNull BiConsumer<StaffDto, DormitoryId> staffDormitoryValidator,
+                              @NonNull ReservationDtoMapper.Factory dtoFactory) {
         this.userProfileRepository = userProfileRepository;
         this.reservationRepository = reservationRepository;
         this.contextPreparer = contextPreparer;

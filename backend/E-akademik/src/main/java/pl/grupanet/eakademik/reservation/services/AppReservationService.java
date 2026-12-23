@@ -34,10 +34,10 @@ public abstract class AppReservationService implements ReservationService {
     private final ReservationQueryService queryService;
     private final ReservationCommandService commandService;
 
-    protected AppReservationService(UserProfileRepository userProfileRepository,
-                                    ReservationRepository reservationRepository,
-                                    BaseReservationContext reservationContext,
-                                    DormitoryRepository dormitoryRepository) {
+    protected AppReservationService(@NonNull UserProfileRepository userProfileRepository,
+                                    @NonNull ReservationRepository reservationRepository,
+                                    @NonNull BaseReservationContext reservationContext,
+                                    @NonNull DormitoryRepository dormitoryRepository) {
         this.userProfileRepository = userProfileRepository;
         this.reservationRepository = reservationRepository;
         this.reservationContext = reservationContext;
@@ -46,9 +46,9 @@ public abstract class AppReservationService implements ReservationService {
         this.commandService = createCommandService();
     }
 
-    protected AppReservationService(UserProfileRepository userProfileRepository,
-                                    ReservationRepository reservationRepository,
-                                    DormitoryRepository dormitoryRepository) {
+    protected AppReservationService(@NonNull UserProfileRepository userProfileRepository,
+                                    @NonNull ReservationRepository reservationRepository,
+                                    @NonNull DormitoryRepository dormitoryRepository) {
         this.userProfileRepository = userProfileRepository;
         this.reservationRepository = reservationRepository;
         this.dormitoryRepository = dormitoryRepository;
@@ -69,7 +69,6 @@ public abstract class AppReservationService implements ReservationService {
                 dormitoryRepository,
                 new ReservationViewerResolver(userProfileRepository),
                 accessPolicy,
-                dtoMapper,
                 this::toDto,
                 this::getSlotsRoomSpecification
         );

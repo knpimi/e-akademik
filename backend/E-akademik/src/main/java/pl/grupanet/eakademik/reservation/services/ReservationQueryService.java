@@ -1,5 +1,6 @@
 package pl.grupanet.eakademik.reservation.services;
 
+import lombok.NonNull;
 import org.commons.RoomNumber;
 import org.commons.users.ResidentId;
 import org.commons.users.StaffId;
@@ -29,24 +30,21 @@ class ReservationQueryService {
     private final DormitoryRepository dormitoryRepository;
     private final ReservationViewerResolver viewerResolver;
     private final ReservationAccessPolicy accessPolicy;
-    private final ReservationDtoMapper dtoMapper;
     private final ReservationDtoMapper.Factory dtoFactory;
     private final Function<DormitorySpecification, SlotsRoomSpecification> slotsSpecificationExtractor;
 
-    ReservationQueryService(UserProfileRepository userProfileRepository,
-                            ReservationRepository reservationRepository,
-                            DormitoryRepository dormitoryRepository,
-                            ReservationViewerResolver viewerResolver,
-                            ReservationAccessPolicy accessPolicy,
-                            ReservationDtoMapper dtoMapper,
-                            ReservationDtoMapper.Factory dtoFactory,
-                            Function<DormitorySpecification, SlotsRoomSpecification> slotsSpecificationExtractor) {
+    ReservationQueryService(@NonNull UserProfileRepository userProfileRepository,
+                            @NonNull ReservationRepository reservationRepository,
+                            @NonNull DormitoryRepository dormitoryRepository,
+                            @NonNull ReservationViewerResolver viewerResolver,
+                            @NonNull ReservationAccessPolicy accessPolicy,
+                            @NonNull ReservationDtoMapper.Factory dtoFactory,
+                            @NonNull Function<DormitorySpecification, SlotsRoomSpecification> slotsSpecificationExtractor) {
         this.userProfileRepository = userProfileRepository;
         this.reservationRepository = reservationRepository;
         this.dormitoryRepository = dormitoryRepository;
         this.viewerResolver = viewerResolver;
         this.accessPolicy = accessPolicy;
-        this.dtoMapper = dtoMapper;
         this.dtoFactory = dtoFactory;
         this.slotsSpecificationExtractor = slotsSpecificationExtractor;
     }
@@ -60,13 +58,8 @@ class ReservationQueryService {
         DormitorySpecification specification = dormitoryRepository.get(viewer.dormitoryId());
         RoomNumber roomNumber = new RoomNumber(roomToReserveId);
 
-        Map<LocalDate, Map<String, List<ReservationDTO>>> results = fetchBatched(
-                specification, viewer, List.of(reservationDate), List.of(roomNumber), statuses
-        );
-
-        return results
-                .getOrDefault(reservationDate.toLocalDate(), Map.of())
-                .getOrDefault(roomNumber.toString(), List.of());
+        return fetchBatched(specification, viewer, List.of(reservationDate), List.of(roomNumber), statuses)
+                .toRoomReservations(reservationDate.toLocalDate(), roomNumber);
     }
 
     ReservationByRoomsDTO findForDate(UUID finderUUID, LocalDateTime reservationDate,
@@ -78,29 +71,23 @@ class ReservationQueryService {
         DormitorySpecification specification = dormitoryRepository.get(viewer.dormitoryId());
         List<RoomNumber> rooms = slotsSpecificationExtractor.apply(specification).getRooms();
 
-        Map<LocalDate, Map<String, List<ReservationDTO>>> results = fetchBatched(
-                specification, viewer, List.of(reservationDate), rooms, statuses
-        );
-
-        return dtoMapper.toByRoomsDto(results.getOrDefault(reservationDate.toLocalDate(), Map.of()));
+        return fetchBatched(specification, viewer, List.of(reservationDate), rooms, statuses)
+                .toByRoomsDto(reservationDate.toLocalDate());
     }
 
     ReservationByDateDTO findForDates(UUID finderUUID, List<LocalDateTime> reservationDates,
                                       List<ReservationStatus> statuses) {
         validateReservationDates(reservationDates);
         if (reservationDates.isEmpty()) {
-            return new ReservationByDateDTO(new HashMap<>());
+            return ReservationScheduleResult.empty().toByDateDto();
         }
 
         ReservationViewer viewer = viewerResolver.resolve(finderUUID);
         DormitorySpecification specification = dormitoryRepository.get(viewer.dormitoryId());
         List<RoomNumber> rooms = slotsSpecificationExtractor.apply(specification).getRooms();
 
-        Map<LocalDate, Map<String, List<ReservationDTO>>> results = fetchBatched(
-                specification, viewer, reservationDates, rooms, statuses
-        );
-
-        return dtoMapper.toByDateDto(results);
+        return fetchBatched(specification, viewer, reservationDates, rooms, statuses)
+                .toByDateDto();
     }
 
     private void validateReservationDates(List<LocalDateTime> reservationDates) {
@@ -117,7 +104,7 @@ class ReservationQueryService {
         }
     }
 
-    private Map<LocalDate, Map<String, List<ReservationDTO>>> fetchBatched(
+    private ReservationScheduleResult fetchBatched(
             DormitorySpecification specification,
             ReservationViewer viewer,
             List<LocalDateTime> reservationDates,
@@ -136,7 +123,7 @@ class ReservationQueryService {
         );
 
         if (!schedule.hasWork()) {
-            return schedule.buildEmptyResults();
+            return schedule.emptyResult();
         }
 
         List<TermSnapshot> termSnapshots = schedule.hasSlotsToFetch()
@@ -158,7 +145,7 @@ class ReservationQueryService {
                 ? Map.of()
                 : userProfileRepository.findByStaffIds(schedule.requiredStaffIds());
 
-        return schedule.toResultMap(residentsById, staffById, dtoFactory);
+        return schedule.toResult(residentsById, staffById, dtoFactory);
     }
 
     private Set<ReservationStatus> normalizeStatuses(List<ReservationStatus> statuses) {
