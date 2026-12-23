@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.security.access.AccessDeniedException;
 import pl.grupanet.eakademik.reservation.ReservationId;
 import pl.grupanet.eakademik.reservation.dto.ReservationStatus;
+import pl.grupanet.eakademik.reservation.services.dto.BaseReservationContextDto;
 import pl.grupanet.eakademik.reservation.services.dto.ReservationDTO;
 import pl.grupanet.eakademik.user.dto.ResidentDto;
 import pl.grupanet.eakademik.user.dto.StaffDto;

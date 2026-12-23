@@ -9,6 +9,7 @@ import org.commons.users.ResidentId;
 import org.junit.jupiter.api.Test;
 import pl.grupanet.eakademik.dormitory.spec.pk.UniversityNames;
 import pl.grupanet.eakademik.reservation.ReservationId;
+import pl.grupanet.eakademik.reservation.services.dto.BaseReservationContextDto;
 import pl.grupanet.eakademik.user.dto.ResidentDto;
 
 import java.time.LocalTime;

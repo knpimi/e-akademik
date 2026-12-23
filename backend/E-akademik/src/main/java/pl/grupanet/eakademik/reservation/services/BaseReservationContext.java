@@ -10,6 +10,7 @@ import pl.grupanet.eakademik.dormitory.repositories.DormitoryRepository;
 import pl.grupanet.eakademik.dormitory.slots.SlotsCalculator;
 import pl.grupanet.eakademik.dormitory.slots.SlotsRoomSpecification;
 import pl.grupanet.eakademik.reservation.ReservationId;
+import pl.grupanet.eakademik.reservation.services.dto.BaseReservationContextDto;
 import pl.grupanet.eakademik.user.UserProfileRepository;
 import pl.grupanet.eakademik.user.dto.ResidentDto;
 

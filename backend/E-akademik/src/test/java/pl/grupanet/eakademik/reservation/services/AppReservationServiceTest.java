@@ -13,6 +13,7 @@ import pl.grupanet.eakademik.reservation.ReservationId;
 import pl.grupanet.eakademik.reservation.ReservationRepository;
 import pl.grupanet.eakademik.reservation.dto.ReservationStatus;
 import pl.grupanet.eakademik.reservation.dto.TermSnapshot;
+import pl.grupanet.eakademik.reservation.services.dto.BaseReservationContextDto;
 import pl.grupanet.eakademik.reservation.services.dto.ReservationByDateDTO;
 import pl.grupanet.eakademik.reservation.services.dto.ReservationByRoomsDTO;
 import pl.grupanet.eakademik.reservation.services.dto.ReservationDTO;
