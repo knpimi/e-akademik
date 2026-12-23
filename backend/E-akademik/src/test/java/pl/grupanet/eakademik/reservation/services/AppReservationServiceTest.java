@@ -35,33 +35,16 @@ class AppReservationServiceTest {
     private static class ConcreteReservationService extends AppReservationService {
         ConcreteReservationService(UserProfileRepository userProfileRepository,
                                    ReservationRepository reservationRepository,
-                                   BaseReservationContext reservationContext,
-                                   DormitoryRepository dormitoryRepository) {
-            super(userProfileRepository, reservationRepository, reservationContext, dormitoryRepository);
-        }
-
-        ConcreteReservationService(UserProfileRepository userProfileRepository,
-                                   ReservationRepository reservationRepository,
                                    DormitoryRepository dormitoryRepository) {
             super(userProfileRepository, reservationRepository, dormitoryRepository);
         }
     }
 
     @Test
-    void shouldRejectNullArgumentsInBothConstructors() {
+    void shouldRejectNullArgumentsInConstructor() {
         InMemoryUserProfileRepository userRepo = new InMemoryUserProfileRepository();
         InMemoryReservationRepository reservationRepo = new InMemoryReservationRepository();
         InMemoryDormitoryRepository dormitoryRepo = new InMemoryDormitoryRepository();
-        BaseReservationContext context = new BaseReservationContext(userRepo, dormitoryRepo);
-
-        assertThatThrownBy(() -> new ConcreteReservationService(null, reservationRepo, context, dormitoryRepo))
-                .isInstanceOf(NullPointerException.class);
-        assertThatThrownBy(() -> new ConcreteReservationService(userRepo, null, context, dormitoryRepo))
-                .isInstanceOf(NullPointerException.class);
-        assertThatThrownBy(() -> new ConcreteReservationService(userRepo, reservationRepo, null, dormitoryRepo))
-                .isInstanceOf(NullPointerException.class);
-        assertThatThrownBy(() -> new ConcreteReservationService(userRepo, reservationRepo, context, null))
-                .isInstanceOf(NullPointerException.class);
 
         assertThatThrownBy(() -> new ConcreteReservationService(null, reservationRepo, dormitoryRepo))
                 .isInstanceOf(NullPointerException.class);

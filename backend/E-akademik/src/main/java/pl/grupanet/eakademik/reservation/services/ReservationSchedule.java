@@ -34,13 +34,6 @@ class ReservationSchedule {
         }
     }
 
-    private record RoomDateKey(LocalDate date, RoomNumber roomNumber) {
-        RoomDateKey {
-            Objects.requireNonNull(date, "Date is required");
-            Objects.requireNonNull(roomNumber, "Room number is required");
-        }
-    }
-
     private record RoomDatePlan(LocalDate date,
                                 RoomNumber roomNumber,
                                 SlotsCalculator slotsCalculator,
@@ -144,71 +137,20 @@ class ReservationSchedule {
 
     private final DormitoryId dormitoryId;
     private final Set<LocalDate> dates;
-    private final List<RoomNumber> rooms;
     private final Set<ReservationStatus> requestedStatuses;
     private final List<RoomDatePlan> plans;
     private final Set<SlotNumber> allSlotNumbers;
 
-    private ReservationSchedule(@NonNull DormitoryId dormitoryId,
-                                @NonNull Set<LocalDate> dates,
-                                @NonNull List<RoomNumber> rooms,
-                                @NonNull Set<ReservationStatus> requestedStatuses,
-                                @NonNull List<RoomDatePlan> plans,
-                                @NonNull Set<SlotNumber> allSlotNumbers) {
-        validateNonEmptyCollection(dates, "Schedule dates");
-        if (dates.size() > AppReservationService.MAX_DATES_PER_REQUEST) {
-            throw new IllegalArgumentException(
-                    "Schedule dates exceed maximum allowed limit of " + AppReservationService.MAX_DATES_PER_REQUEST
-            );
-        }
-        validateNoNullElements(rooms, "Schedule rooms");
-        if (new HashSet<>(rooms).size() != rooms.size()) {
-            throw new IllegalArgumentException("Schedule rooms cannot contain duplicates");
-        }
-        validateNonEmptyCollection(requestedStatuses, "Requested statuses");
-        validateNoNullElements(plans, "Schedule plans");
-        validateNoNullElements(allSlotNumbers, "Slot numbers");
-
-        Set<LocalDate> copiedDates = Collections.unmodifiableSet(new LinkedHashSet<>(dates));
-        List<RoomNumber> copiedRooms = List.copyOf(rooms);
-        Set<ReservationStatus> copiedStatuses = Set.copyOf(requestedStatuses);
-        List<RoomDatePlan> copiedPlans = List.copyOf(plans);
-        Set<SlotNumber> copiedSlotNumbers = Collections.unmodifiableSet(new LinkedHashSet<>(allSlotNumbers));
-
-        if (!copiedRooms.isEmpty() && copiedPlans.isEmpty()) {
-            throw new IllegalArgumentException("Schedule plans cannot be empty when rooms are provided");
-        }
-        int expectedPlansCount = copiedDates.size() * copiedRooms.size();
-        if (copiedPlans.size() != expectedPlansCount) {
-            throw new IllegalArgumentException(
-                    "Schedule must contain exactly one plan per (date, room) pair"
-            );
-        }
-
-        Set<RoomDateKey> seenRoomDates = new HashSet<>();
-        for (RoomDatePlan plan : copiedPlans) {
-            if (!copiedDates.contains(plan.date())) {
-                throw new IllegalArgumentException("Plan date is not part of schedule dates: " + plan.date());
-            }
-            if (!copiedRooms.contains(plan.roomNumber())) {
-                throw new IllegalArgumentException("Plan room is not part of schedule rooms: " + plan.roomNumber());
-            }
-            if (!seenRoomDates.add(new RoomDateKey(plan.date(), plan.roomNumber()))) {
-                throw new IllegalArgumentException(
-                        "Duplicate plan for date " + plan.date() + " and room " + plan.roomNumber()
-                );
-            }
-            if (!copiedSlotNumbers.containsAll(plan.slotNumbers())) {
-                throw new IllegalArgumentException("Plan contains slot numbers not registered in schedule");
-            }
-        }
-
+    private ReservationSchedule(DormitoryId dormitoryId,
+                                Set<LocalDate> dates,
+                                Set<ReservationStatus> requestedStatuses,
+                                List<RoomDatePlan> plans,
+                                Set<SlotNumber> allSlotNumbers) {
         this.dormitoryId = dormitoryId;
-        this.dates = copiedDates;
-        this.rooms = copiedRooms;
-        this.requestedStatuses = copiedStatuses;
-        this.plans = copiedPlans;
-        this.allSlotNumbers = copiedSlotNumbers;
+        this.dates = Collections.unmodifiableSet(new LinkedHashSet<>(dates));
+        this.requestedStatuses = Set.copyOf(requestedStatuses);
+        this.plans = List.copyOf(plans);
+        this.allSlotNumbers = Collections.unmodifiableSet(new LinkedHashSet<>(allSlotNumbers));
     }
 
     static ReservationSchedule plan(@NonNull DormitoryId dormitoryId,
@@ -253,7 +195,6 @@ class ReservationSchedule {
         return new ReservationSchedule(
                 dormitoryId,
                 uniqueDates.keySet(),
-                distinctRooms,
                 requestedStatuses,
                 plans,
                 allSlotNumbers
@@ -289,6 +230,9 @@ class ReservationSchedule {
         for (TermSnapshot snapshot : termSnapshots) {
             if (!snapshot.id().dormitoryId().equals(dormitoryId)) {
                 throw new IllegalArgumentException("Term snapshot belongs to a different dormitory");
+            }
+            if (snapshot.status() == ReservationStatus.OPEN) {
+                throw new IllegalArgumentException("OPEN term snapshots are not allowed as persisted input");
             }
         }
 

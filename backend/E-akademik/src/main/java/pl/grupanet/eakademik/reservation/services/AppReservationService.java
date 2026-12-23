@@ -37,18 +37,6 @@ public abstract class AppReservationService implements ReservationService {
 
     protected AppReservationService(@NonNull UserProfileRepository userProfileRepository,
                                     @NonNull ReservationRepository reservationRepository,
-                                    @NonNull BaseReservationContext reservationContext,
-                                    @NonNull DormitoryRepository dormitoryRepository) {
-        this.userProfileRepository = userProfileRepository;
-        this.reservationRepository = reservationRepository;
-        this.reservationContext = reservationContext;
-        this.dormitoryRepository = dormitoryRepository;
-        this.queryService = createQueryService();
-        this.commandService = createCommandService();
-    }
-
-    protected AppReservationService(@NonNull UserProfileRepository userProfileRepository,
-                                    @NonNull ReservationRepository reservationRepository,
                                     @NonNull DormitoryRepository dormitoryRepository) {
         this.userProfileRepository = userProfileRepository;
         this.reservationRepository = reservationRepository;

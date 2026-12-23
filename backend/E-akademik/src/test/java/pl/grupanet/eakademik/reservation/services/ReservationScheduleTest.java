@@ -247,5 +247,12 @@ class ReservationScheduleTest {
 
         assertThatThrownBy(() -> schedule.resolve(Collections.singletonList(null), validViewer, accessPolicy))
                 .isInstanceOf(IllegalArgumentException.class);
+
+        TermSnapshot openSnapshot = TermSnapshot.createOpenTerm(
+                new ReservationId(ds1, room211, new SlotNumber(0)), date
+        );
+        assertThatThrownBy(() -> schedule.resolve(List.of(openSnapshot), validViewer, accessPolicy))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("OPEN");
     }
 }
