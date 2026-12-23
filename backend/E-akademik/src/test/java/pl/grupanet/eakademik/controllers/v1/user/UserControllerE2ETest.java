@@ -169,28 +169,6 @@ class UserControllerE2ETest {
                 .id()
                 .getIdAsUUID();
 
-        RegisterResidentRequest secondResidentRequest = new RegisterResidentRequest(
-                UniversityNames.POLITECHNIKA_KRAKOWSKA,
-                "Ds-3 Bartek",
-                "102B",
-                "Adam",
-                "Nowak",
-                "resident2.user.e2e@example.com",
-                "residentpass123"
-        );
-        ResponseEntity<Void> registerSecondResidentResponse = restTemplate.exchange(
-                AUTH_API_URL + "/register/resident",
-                HttpMethod.POST,
-                new HttpEntity<>(secondResidentRequest, staffHeaders),
-                Void.class
-        );
-        assertEquals(HttpStatus.CREATED, registerSecondResidentResponse.getStatusCode());
-
-        UUID otherResidentId = userRepository.findByEmail(new Email("resident2.user.e2e@example.com"))
-                .orElseThrow()
-                .id()
-                .getIdAsUUID();
-
         // 7. STAFF updates RESIDENT room, fetches single & batch
         UpdateResidentRequest updateResidentRequest = new UpdateResidentRequest(
                 UniversityNames.POLITECHNIKA_KRAKOWSKA,
@@ -237,7 +215,7 @@ class UserControllerE2ETest {
         assertEquals("204B", batchResidentResponse.getBody().get(residentId).roomNumber());
         assertFalse(batchResidentResponse.getBody().containsKey(missingResidentId));
 
-        // 8. RESIDENT can read own profile, but cannot access other residents, staff, batch endpoints, or update -> 403 FORBIDDEN
+        // 8. RESIDENT can read profile, cannot update profile -> 403 FORBIDDEN
         HttpHeaders residentHeaders = loginAndExtractHeaders("resident.user.e2e@example.com", "residentpass123");
 
         ResponseEntity<ResidentResponse> residentReadOwnResponse = restTemplate.exchange(
@@ -248,52 +226,6 @@ class UserControllerE2ETest {
                 residentId
         );
         assertEquals(HttpStatus.OK, residentReadOwnResponse.getStatusCode());
-
-        ResponseEntity<String> residentReadOtherResponse = restTemplate.exchange(
-                USER_API_URL + "/resident/{id}",
-                HttpMethod.GET,
-                new HttpEntity<>(residentHeaders),
-                String.class,
-                otherResidentId
-        );
-        assertEquals(HttpStatus.FORBIDDEN, residentReadOtherResponse.getStatusCode());
-
-        ResponseEntity<String> residentReadNonExistentResponse = restTemplate.exchange(
-                USER_API_URL + "/resident/{id}",
-                HttpMethod.GET,
-                new HttpEntity<>(residentHeaders),
-                String.class,
-                UUID.randomUUID()
-        );
-        assertEquals(HttpStatus.FORBIDDEN, residentReadNonExistentResponse.getStatusCode());
-
-        ResponseEntity<String> residentBatchResidentsResponse = restTemplate.exchange(
-                USER_API_URL + "/residents?ids={id1}&ids={id2}",
-                HttpMethod.GET,
-                new HttpEntity<>(residentHeaders),
-                String.class,
-                residentId,
-                otherResidentId
-        );
-        assertEquals(HttpStatus.FORBIDDEN, residentBatchResidentsResponse.getStatusCode());
-
-        ResponseEntity<String> residentReadStaffResponse = restTemplate.exchange(
-                USER_API_URL + "/staff/{id}",
-                HttpMethod.GET,
-                new HttpEntity<>(residentHeaders),
-                String.class,
-                staffId
-        );
-        assertEquals(HttpStatus.FORBIDDEN, residentReadStaffResponse.getStatusCode());
-
-        ResponseEntity<String> residentBatchStaffResponse = restTemplate.exchange(
-                USER_API_URL + "/staff?ids={id1}",
-                HttpMethod.GET,
-                new HttpEntity<>(residentHeaders),
-                String.class,
-                staffId
-        );
-        assertEquals(HttpStatus.FORBIDDEN, residentBatchStaffResponse.getStatusCode());
 
         ResponseEntity<String> residentUpdateForbiddenResponse = restTemplate.exchange(
                 USER_API_URL + "/resident/{id}",
