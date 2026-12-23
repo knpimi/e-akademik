@@ -225,6 +225,53 @@ class AuthE2ETest {
         assertTrue(userRepository.existsByEmail(new Email("bearer.resident.e2e@example.com")));
     }
 
+    @Test
+    void shouldRejectCookieAuthenticatedPostWithoutCsrfTokenAgainstRealHttpServer() {
+        userRepository.save(new RegisteredUser(
+                UserId.generate(),
+                new Email("staff.csrf.e2e@example.com"),
+                passwordEncoder.encode("staffpass123"),
+                Role.STAFF
+        ));
+
+        ResponseEntity<LoginResponse> loginResponse = restTemplate.postForEntity(
+                API_URL + "auth/login",
+                new LoginRequest("staff.csrf.e2e@example.com", "staffpass123"),
+                LoginResponse.class
+        );
+        assertEquals(HttpStatus.OK, loginResponse.getStatusCode());
+
+        List<String> cookies = loginResponse.getHeaders().get(HttpHeaders.SET_COOKIE);
+        assertNotNull(cookies);
+        String jwtCookiePair = cookies.stream()
+                .filter(c -> c.startsWith("jwt_token="))
+                .findFirst()
+                .orElseThrow()
+                .split(";", 2)[0];
+
+        HttpHeaders cookieOnlyHeaders = new HttpHeaders();
+        cookieOnlyHeaders.add(HttpHeaders.COOKIE, jwtCookiePair);
+
+        RegisterResidentRequest registerRequest = new RegisterResidentRequest(
+                UniversityNames.POLITECHNIKA_KRAKOWSKA,
+                "Ds-3 Bartek",
+                "306C",
+                "Marek",
+                "Zielinski",
+                "csrf.blocked.e2e@example.com",
+                "password123"
+        );
+
+        ResponseEntity<String> response = restTemplate.exchange(
+                API_URL + "auth/register/resident",
+                HttpMethod.POST,
+                new HttpEntity<>(registerRequest, cookieOnlyHeaders),
+                String.class
+        );
+        assertEquals(HttpStatus.FORBIDDEN, response.getStatusCode());
+        assertFalse(userRepository.existsByEmail(new Email("csrf.blocked.e2e@example.com")));
+    }
+
     private HttpHeaders extractAuthHeaders(ResponseEntity<?> response) {
         List<String> cookies = response.getHeaders().get(HttpHeaders.SET_COOKIE);
         assertNotNull(cookies);
@@ -233,10 +280,22 @@ class AuthE2ETest {
                 .findFirst()
                 .orElseThrow();
         assertTrue(jwtSetCookie.contains("HttpOnly"));
+        assertTrue(jwtSetCookie.contains("SameSite=Lax"));
 
-        String cookieHeader = jwtSetCookie.split(";", 2)[0];
+        String xsrfSetCookie = cookies.stream()
+                .filter(c -> c.startsWith("XSRF-TOKEN="))
+                .findFirst()
+                .orElseThrow();
+        assertFalse(xsrfSetCookie.contains("HttpOnly"));
+        assertTrue(xsrfSetCookie.contains("SameSite=Lax"));
+
+        String jwtCookiePair = jwtSetCookie.split(";", 2)[0];
+        String xsrfCookiePair = xsrfSetCookie.split(";", 2)[0];
+        String xsrfTokenValue = xsrfCookiePair.substring("XSRF-TOKEN=".length());
+
         HttpHeaders authHeaders = new HttpHeaders();
-        authHeaders.add(HttpHeaders.COOKIE, cookieHeader);
+        authHeaders.add(HttpHeaders.COOKIE, jwtCookiePair + "; " + xsrfCookiePair);
+        authHeaders.set("X-XSRF-TOKEN", xsrfTokenValue);
         return authHeaders;
     }
 }
