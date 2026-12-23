@@ -1,4 +1,4 @@
-package pl.grupanet.eakademik.reservation.services.laundry;
+package pl.grupanet.eakademik.reservation.services;
 
 import org.commons.DormitoryId;
 import org.commons.Name;
@@ -9,6 +9,7 @@ import org.commons.users.ResidentId;
 import org.junit.jupiter.api.Test;
 import pl.grupanet.eakademik.dormitory.spec.pk.UniversityNames;
 import pl.grupanet.eakademik.reservation.ReservationId;
+import pl.grupanet.eakademik.reservation.services.dto.BaseReservationContextDto;
 import pl.grupanet.eakademik.user.dto.ResidentDto;
 
 import java.time.LocalTime;
@@ -16,11 +17,10 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-class ReservationContextDtoTest {
+class BaseReservationContextDtoTest {
     private DormitoryId createDormitoryId() {
         return new DormitoryId.Builder(UniversityNames.POLITECHNIKA_KRAKOWSKA, "dor1").build();
     }
-
 
     private ResidentDto createResidentDto() {
         return new ResidentDto(
@@ -48,13 +48,14 @@ class ReservationContextDtoTest {
     }
 
     @Test
-    void shouldCreateReservationContextAndReturnCorrectFieldValues() {
+    void shouldCreateBaseReservationContextDtoAndReturnCorrectFieldValues() {
         ResidentDto residentDto = createResidentDto();
         ReservationId reservationId = createReservationId("101A", 1);
         TimeSlot timeSlot = createTimeSlot(10, 12);
 
-        ReservationContextDto context = new ReservationContextDto(residentDto, reservationId, timeSlot);
+        BaseReservationContextDto context = new BaseReservationContextDto(residentDto, reservationId, timeSlot);
 
+        assertThat(context).isInstanceOf(ReservationContextSnapshot.class);
         assertThat(context.residentDto()).isEqualTo(residentDto);
         assertThat(context.reservationId()).isEqualTo(reservationId);
         assertThat(context.timeSlot()).isEqualTo(timeSlot);
@@ -62,7 +63,7 @@ class ReservationContextDtoTest {
 
     @Test
     void shouldBeEqualToItself() {
-        ReservationContextDto context = new ReservationContextDto(
+        BaseReservationContextDto context = new BaseReservationContextDto(
                 createResidentDto(),
                 createReservationId("101A", 1),
                 createTimeSlot(10, 12)
@@ -80,10 +81,9 @@ class ReservationContextDtoTest {
         TimeSlot timeSlot1 = createTimeSlot(10, 12);
         TimeSlot timeSlot2 = createTimeSlot(10, 12);
 
-        ReservationContextDto context1 = new ReservationContextDto(residentDto, reservationId1, timeSlot1);
-        ReservationContextDto context2 = new ReservationContextDto(residentDto, reservationId2, timeSlot2);
+        BaseReservationContextDto context1 = new BaseReservationContextDto(residentDto, reservationId1, timeSlot1);
+        BaseReservationContextDto context2 = new BaseReservationContextDto(residentDto, reservationId2, timeSlot2);
 
-        // when & then
         assertThat(context1).isEqualTo(context2);
         assertThat(context2).isEqualTo(context1);
         assertThat(context1.hashCode()).isEqualTo(context2.hashCode());
@@ -91,8 +91,8 @@ class ReservationContextDtoTest {
 
     @Test
     void shouldBeEqualWhenFieldsAreNull() {
-        ReservationContextDto context1 = new ReservationContextDto(null, null, null);
-        ReservationContextDto context2 = new ReservationContextDto(null, null, null);
+        BaseReservationContextDto context1 = new BaseReservationContextDto(null, null, null);
+        BaseReservationContextDto context2 = new BaseReservationContextDto(null, null, null);
 
         assertThat(context1).isEqualTo(context2);
         assertThat(context1.hashCode()).isEqualTo(context2.hashCode());
@@ -103,8 +103,8 @@ class ReservationContextDtoTest {
         ReservationId reservationId = createReservationId("101A", 1);
         TimeSlot timeSlot = createTimeSlot(10, 12);
 
-        ReservationContextDto context1 = new ReservationContextDto(createResidentDto(), reservationId, timeSlot);
-        ReservationContextDto context2 = new ReservationContextDto(createResidentDto(), reservationId, timeSlot);
+        BaseReservationContextDto context1 = new BaseReservationContextDto(createResidentDto(), reservationId, timeSlot);
+        BaseReservationContextDto context2 = new BaseReservationContextDto(createResidentDto(), reservationId, timeSlot);
 
         assertThat(context1).isNotEqualTo(context2);
     }
@@ -114,8 +114,8 @@ class ReservationContextDtoTest {
         ResidentDto residentDto = createResidentDto();
         TimeSlot timeSlot = createTimeSlot(10, 12);
 
-        ReservationContextDto context1 = new ReservationContextDto(residentDto, createReservationId("101A", 1), timeSlot);
-        ReservationContextDto context2 = new ReservationContextDto(residentDto, createReservationId("202B", 2), timeSlot);
+        BaseReservationContextDto context1 = new BaseReservationContextDto(residentDto, createReservationId("101A", 1), timeSlot);
+        BaseReservationContextDto context2 = new BaseReservationContextDto(residentDto, createReservationId("202B", 2), timeSlot);
 
         assertThat(context1).isNotEqualTo(context2);
     }
@@ -125,15 +125,15 @@ class ReservationContextDtoTest {
         ResidentDto residentDto = createResidentDto();
         ReservationId reservationId = createReservationId("101A", 1);
 
-        ReservationContextDto context1 = new ReservationContextDto(residentDto, reservationId, createTimeSlot(10, 12));
-        ReservationContextDto context2 = new ReservationContextDto(residentDto, reservationId, createTimeSlot(12, 14));
+        BaseReservationContextDto context1 = new BaseReservationContextDto(residentDto, reservationId, createTimeSlot(10, 12));
+        BaseReservationContextDto context2 = new BaseReservationContextDto(residentDto, reservationId, createTimeSlot(12, 14));
 
         assertThat(context1).isNotEqualTo(context2);
     }
 
     @Test
     void shouldNotBeEqualToNullOrDifferentType() {
-        ReservationContextDto context = new ReservationContextDto(
+        BaseReservationContextDto context = new BaseReservationContextDto(
                 createResidentDto(),
                 createReservationId("101A", 1),
                 createTimeSlot(10, 12)
@@ -149,12 +149,12 @@ class ReservationContextDtoTest {
         ReservationId reservationId = createReservationId("101A", 1);
         TimeSlot timeSlot = createTimeSlot(10, 12);
 
-        ReservationContextDto context = new ReservationContextDto(residentDto, reservationId, timeSlot);
+        BaseReservationContextDto context = new BaseReservationContextDto(residentDto, reservationId, timeSlot);
 
         String result = context.toString();
 
         assertThat(result)
-                .contains("ReservationContext")
+                .contains("BaseReservationContextDto")
                 .contains(residentDto.toString())
                 .contains(reservationId.toString())
                 .contains(timeSlot.toString());
