@@ -27,6 +27,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static pl.grupanet.eakademik.authentication.security.CsrfTestSupport.doubleSubmitCsrf;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -67,6 +68,7 @@ class UserControllerTest {
         );
 
         mockMvc.perform(put(API_URL + "/resident/{id}", uuid)
+                        .with(doubleSubmitCsrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk())
@@ -104,6 +106,7 @@ class UserControllerTest {
         );
 
         mockMvc.perform(put(API_URL + "/resident/{id}", uuid)
+                        .with(doubleSubmitCsrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk())
@@ -122,6 +125,7 @@ class UserControllerTest {
         );
 
         mockMvc.perform(put(API_URL + "/resident/{id}", UUID.randomUUID())
+                        .with(doubleSubmitCsrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isForbidden());
@@ -138,6 +142,7 @@ class UserControllerTest {
         );
 
         mockMvc.perform(put(API_URL + "/resident/{id}", UUID.randomUUID())
+                        .with(doubleSubmitCsrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isForbidden());
@@ -155,6 +160,7 @@ class UserControllerTest {
         );
 
         mockMvc.perform(put(API_URL + "/resident/{id}", UUID.randomUUID())
+                        .with(doubleSubmitCsrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isBadRequest());
@@ -181,6 +187,7 @@ class UserControllerTest {
         );
 
         mockMvc.perform(put(API_URL + "/resident/{id}", uuid)
+                        .with(doubleSubmitCsrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isBadRequest());
@@ -206,6 +213,7 @@ class UserControllerTest {
         );
 
         mockMvc.perform(put(API_URL + "/staff/{id}", uuid)
+                        .with(doubleSubmitCsrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk())
@@ -230,6 +238,7 @@ class UserControllerTest {
         );
 
         mockMvc.perform(put(API_URL + "/staff/{id}", UUID.randomUUID())
+                        .with(doubleSubmitCsrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isForbidden());
@@ -246,6 +255,7 @@ class UserControllerTest {
         );
 
         mockMvc.perform(put(API_URL + "/staff/{id}", UUID.randomUUID())
+                        .with(doubleSubmitCsrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isForbidden());
@@ -262,6 +272,7 @@ class UserControllerTest {
         );
 
         mockMvc.perform(put(API_URL + "/staff/{id}", UUID.randomUUID())
+                        .with(doubleSubmitCsrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isBadRequest());
