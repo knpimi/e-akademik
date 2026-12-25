@@ -34,6 +34,7 @@ import pl.grupanet.eakademik.user.dto.StaffDto;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import static pl.grupanet.eakademik.authentication.security.CsrfTestSupport.doubleSubmitCsrf;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -70,6 +71,7 @@ class AuthControllerTest {
         );
 
         mockMvc.perform(post(API_URL + "auth/register/resident")
+                        .with(doubleSubmitCsrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isCreated());
@@ -94,6 +96,7 @@ class AuthControllerTest {
         );
 
         mockMvc.perform(post(API_URL + "auth/register/staff")
+                        .with(doubleSubmitCsrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isForbidden());
@@ -112,6 +115,7 @@ class AuthControllerTest {
                 "password123"
         );
         mockMvc.perform(post(API_URL + "auth/register/resident")
+                        .with(doubleSubmitCsrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(residentRequest)))
                 .andExpect(status().isCreated());
@@ -123,7 +127,9 @@ class AuthControllerTest {
                 .andReturn();
 
         Cookie residentCookie = loginResult.getResponse().getCookie("jwt_token");
+        Cookie xsrfCookie = loginResult.getResponse().getCookie("XSRF-TOKEN");
         assertNotNull(residentCookie);
+        assertNotNull(xsrfCookie);
 
         RegisterStaffRequest staffRequest = new RegisterStaffRequest(
                 UniversityNames.POLITECHNIKA_KRAKOWSKA,
@@ -135,7 +141,8 @@ class AuthControllerTest {
         );
 
         mockMvc.perform(post(API_URL + "auth/register/staff")
-                        .cookie(residentCookie)
+                        .cookie(residentCookie, xsrfCookie)
+                        .header("X-XSRF-TOKEN", xsrfCookie.getValue())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(staffRequest)))
                 .andExpect(status().isForbidden());
@@ -154,6 +161,7 @@ class AuthControllerTest {
         );
 
         mockMvc.perform(post(API_URL + "auth/register/staff")
+                        .with(doubleSubmitCsrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isCreated());
@@ -179,6 +187,7 @@ class AuthControllerTest {
         );
 
         mockMvc.perform(post(API_URL + "auth/register/resident")
+                        .with(doubleSubmitCsrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(registerRequest)))
                 .andExpect(status().isCreated());
@@ -190,6 +199,8 @@ class AuthControllerTest {
                 .andExpect(jsonPath("$.token").isNotEmpty())
                 .andExpect(cookie().exists("jwt_token"))
                 .andExpect(cookie().httpOnly("jwt_token", true))
+                .andExpect(cookie().secure("jwt_token", false))
+                .andExpect(cookie().sameSite("jwt_token", "Lax"))
                 .andReturn();
 
         Cookie jwtCookie = result.getResponse().getCookie("jwt_token");
@@ -219,7 +230,9 @@ class AuthControllerTest {
                 .andReturn();
 
         Cookie jwtCookie = loginResult.getResponse().getCookie("jwt_token");
+        Cookie xsrfCookie = loginResult.getResponse().getCookie("XSRF-TOKEN");
         assertNotNull(jwtCookie);
+        assertNotNull(xsrfCookie);
 
         RegisterStaffRequest staffRequest = new RegisterStaffRequest(
                 UniversityNames.POLITECHNIKA_KRAKOWSKA,
@@ -231,7 +244,8 @@ class AuthControllerTest {
         );
 
         mockMvc.perform(post(API_URL + "auth/register/staff")
-                        .cookie(jwtCookie)
+                        .cookie(jwtCookie, xsrfCookie)
+                        .header("X-XSRF-TOKEN", xsrfCookie.getValue())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(staffRequest)))
                 .andExpect(status().isCreated());
@@ -279,11 +293,51 @@ class AuthControllerTest {
     }
 
     @Test
+    void shouldNotFallbackToJwtCookieWhenInvalidBearerHeaderBypassesCsrf() throws Exception {
+        userRepository.save(new RegisteredUser(
+                UserId.generate(),
+                new Email("admin.csrf.invariant@example.com"),
+                passwordEncoder.encode("adminpass123"),
+                Role.ADMIN
+        ));
+
+        MvcResult loginResult = mockMvc.perform(post(API_URL + "auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new LoginRequest("admin.csrf.invariant@example.com", "adminpass123"))))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        Cookie jwtCookie = loginResult.getResponse().getCookie("jwt_token");
+        assertNotNull(jwtCookie);
+
+        RegisterStaffRequest staffRequest = new RegisterStaffRequest(
+                UniversityNames.POLITECHNIKA_KRAKOWSKA,
+                "Ds-3 Bartek",
+                "Staff",
+                "BypassAttempt",
+                "staff.csrf.bypass@example.com",
+                "password123"
+        );
+
+        mockMvc.perform(post(API_URL + "auth/register/staff")
+                        .cookie(jwtCookie)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer invalid.jwt.token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(staffRequest)))
+                .andExpect(status().isForbidden());
+
+        assertFalse(userRepository.existsByEmail(new Email("staff.csrf.bypass@example.com")));
+    }
+
+    @Test
     void shouldClearJwtCookieOnLogout() throws Exception {
-        mockMvc.perform(post(API_URL + "auth/logout"))
+        mockMvc.perform(post(API_URL + "auth/logout")
+                        .with(doubleSubmitCsrf()))
                 .andExpect(status().isNoContent())
                 .andExpect(cookie().exists("jwt_token"))
                 .andExpect(cookie().maxAge("jwt_token", 0))
-                .andExpect(cookie().httpOnly("jwt_token", true));
+                .andExpect(cookie().httpOnly("jwt_token", true))
+                .andExpect(cookie().secure("jwt_token", false))
+                .andExpect(cookie().sameSite("jwt_token", "Lax"));
     }
 }

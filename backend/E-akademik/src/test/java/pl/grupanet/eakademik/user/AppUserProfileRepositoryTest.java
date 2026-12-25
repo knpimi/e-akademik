@@ -68,7 +68,7 @@ class AppUserProfileRepositoryTest {
         ResidentId residentId = new ResidentId(uuid);
         when(residentRepository.findById(uuid)).thenReturn(Optional.empty());
 
-        assertThrows(IllegalArgumentException.class, () -> userProfileRepository.findByResidentId(residentId));
+        assertThrows(UserProfileNotFoundException.class, () -> userProfileRepository.findByResidentId(residentId));
     }
 
     @Test
@@ -119,7 +119,7 @@ class AppUserProfileRepositoryTest {
         StaffId staffId = new StaffId(uuid);
         when(staffRepository.findById(uuid)).thenReturn(Optional.empty());
 
-        assertThrows(IllegalArgumentException.class, () -> userProfileRepository.findByStaffId(staffId));
+        assertThrows(UserProfileNotFoundException.class, () -> userProfileRepository.findByStaffId(staffId));
     }
 
     @Test
@@ -320,7 +320,7 @@ class AppUserProfileRepositoryTest {
         when(dormitoryRepository.get(dormitoryId)).thenReturn(mock(DormitorySpecification.class));
         when(residentRepository.existsById(uuid)).thenReturn(false);
 
-        assertThrows(IllegalArgumentException.class, () -> userProfileRepository.updateResident(dto));
+        assertThrows(UserProfileNotFoundException.class, () -> userProfileRepository.updateResident(dto));
         verify(residentRepository, never()).save(any());
     }
 
@@ -371,7 +371,7 @@ class AppUserProfileRepositoryTest {
         when(dormitoryRepository.get(dormitoryId)).thenReturn(mock(DormitorySpecification.class));
         when(staffRepository.existsById(uuid)).thenReturn(false);
 
-        assertThrows(IllegalArgumentException.class, () -> userProfileRepository.updateStaff(dto));
+        assertThrows(UserProfileNotFoundException.class, () -> userProfileRepository.updateStaff(dto));
         verify(staffRepository, never()).save(any());
     }
 

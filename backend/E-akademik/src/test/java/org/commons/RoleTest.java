@@ -24,6 +24,12 @@ class RoleTest {
         assertThat(role.toString()).isEqualTo(role.name());
     }
 
+    @ParameterizedTest
+    @EnumSource(Role.class)
+    void shouldReturnRolePrefixedAuthority(Role role) {
+        assertThat(role.asAuthority()).isEqualTo("ROLE_" + role.name());
+    }
+
     @Test
     void shouldResolveRoleFromString() {
         assertThat(Role.valueOf("RESIDENT")).isEqualTo(Role.RESIDENT);

@@ -11,7 +11,7 @@ import pl.grupanet.eakademik.reservation.dto.TermSnapshot;
 import java.time.LocalDate;
 import java.util.List;
 
-interface ReservationRepository {
+public interface ReservationRepository {
     List<TermSnapshot> findAllTermsForSlotAndDate(@NonNull DormitoryId dormitoryId,
                                                   List<SlotNumber> slotNumbers,
                                                   List<ReservationStatus> statuses,
