@@ -257,10 +257,20 @@ class UserControllerE2ETest {
                 .findFirst()
                 .orElseThrow();
         assertTrue(jwtSetCookie.contains("HttpOnly"));
+        assertTrue(jwtSetCookie.contains("SameSite=Lax"));
 
-        String cookieHeader = jwtSetCookie.split(";", 2)[0];
+        String xsrfSetCookie = cookies.stream()
+                .filter(c -> c.startsWith("XSRF-TOKEN="))
+                .findFirst()
+                .orElseThrow();
+
+        String jwtCookiePair = jwtSetCookie.split(";", 2)[0];
+        String xsrfCookiePair = xsrfSetCookie.split(";", 2)[0];
+        String xsrfTokenValue = xsrfCookiePair.substring("XSRF-TOKEN=".length());
+
         HttpHeaders authHeaders = new HttpHeaders();
-        authHeaders.add(HttpHeaders.COOKIE, cookieHeader);
+        authHeaders.add(HttpHeaders.COOKIE, jwtCookiePair + "; " + xsrfCookiePair);
+        authHeaders.set("X-XSRF-TOKEN", xsrfTokenValue);
         return authHeaders;
     }
 }
