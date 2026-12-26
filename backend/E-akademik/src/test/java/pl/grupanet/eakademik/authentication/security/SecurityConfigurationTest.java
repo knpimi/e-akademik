@@ -274,12 +274,12 @@ class SecurityConfigurationTest {
 
     @Test
     @WithAnonymousUser
-    void shouldForbidResidentRegistrationForAnonymousUser() throws Exception {
+    void shouldReturnUnauthorizedForAnonymousResidentRegistration() throws Exception {
         mockMvc.perform(post(API_URL + "auth/register/resident")
                         .with(doubleSubmitCsrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(VALID_RESIDENT_PAYLOAD))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized());
     }
 
     // --- 4. Access rules for /auth/register/staff (ADMIN only) ---
@@ -318,22 +318,30 @@ class SecurityConfigurationTest {
 
     @Test
     @WithAnonymousUser
-    void shouldForbidStaffRegistrationForAnonymousUser() throws Exception {
+    void shouldReturnUnauthorizedForAnonymousStaffRegistration() throws Exception {
         mockMvc.perform(post(API_URL + "auth/register/staff")
                         .with(doubleSubmitCsrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(VALID_STAFF_PAYLOAD))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized());
     }
 
     // --- 5. Default protection for unconfigured paths and CORS ---
 
     @Test
     @WithAnonymousUser
-    void shouldForbidAnonymousAccessToProtectedEndpoints() throws Exception {
+    void shouldReturnUnauthorizedForAnonymousAccessToProtectedEndpoints() throws Exception {
         mockMvc.perform(get("/api/v1/some-protected-endpoint"))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized());
     }
+
+    @Test
+    void shouldReturnUnauthorizedForInvalidBearerToken() throws Exception{
+        mockMvc.perform(get("/api/v1/some-protected-endpoint")
+                        .header( HttpHeaders.AUTHORIZATION, "Bearer bad-token"))
+                .andExpect(status().isUnauthorized());
+    }
+
 
     @Test
     @WithAnonymousUser
@@ -406,12 +414,12 @@ class SecurityConfigurationTest {
 
         @Test
         @WithAnonymousUser
-        void shouldForbidSwaggerEndpoints() throws Exception {
+        void shouldReturnUnauthorizedForSwaggerEndpoints() throws Exception {
             disabledSwaggerMockMvc.perform(get("/v3/api-docs"))
-                    .andExpect(status().isForbidden());
+                    .andExpect(status().isUnauthorized());
 
             disabledSwaggerMockMvc.perform(get("/swagger-ui/index.html"))
-                    .andExpect(status().isForbidden());
+                    .andExpect(status().isUnauthorized());
         }
     }
 
