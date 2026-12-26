@@ -114,6 +114,7 @@ class AppReservationRepository<E extends BaseReservationEntity> implements Reser
         entity.setAcceptedById(acceptedReservation.getAcceptedId().getIdAsUUID());
         jpaRepository.save(entity);
 
+        jpaRepository.deleteAllByOwnerIdAndStatus(residentId.getIdAsUUID(), ReservationStatus.RESERVED);
         return acceptedReservation.toDto();
     }
 

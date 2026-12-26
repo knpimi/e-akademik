@@ -3,6 +3,7 @@ package pl.grupanet.eakademik.reservation.entities;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.NoRepositoryBean;
 import org.springframework.data.repository.query.Param;
@@ -12,6 +13,7 @@ import pl.grupanet.eakademik.reservation.dto.ReservationStatus;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
+import java.util.UUID;
 
 @NoRepositoryBean
 public interface BaseReservationJpaRepository<E extends BaseReservationEntity>
@@ -48,5 +50,16 @@ public interface BaseReservationJpaRepository<E extends BaseReservationEntity>
             Collection<Integer> slotNumbers,
             Collection<ReservationStatus> statuses,
             Collection<LocalDate> reservationDates
+    );
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("""
+            DELETE FROM #{#entityName} r
+            WHERE r.id.ownerId = :ownerId
+              AND r.status = :status
+            """)
+    void deleteAllByOwnerIdAndStatus(
+            @Param("ownerId") UUID ownerId,
+            @Param("status") ReservationStatus status
     );
 }
