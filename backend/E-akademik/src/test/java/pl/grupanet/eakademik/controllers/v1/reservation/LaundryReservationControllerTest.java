@@ -88,17 +88,17 @@ class LaundryReservationControllerTest {
     }
 
     @Test
-    void shouldForbidAnonymousAccessToReservationEndpoints() throws Exception {
+    void shouldReturnUnauthorizedForAnonymousAccessToReservationEndpoints() throws Exception {
         LaundryReservationRequest request = new LaundryReservationRequest(DATE_1, "211", 0);
 
         mockMvc.perform(post(API_URL)
                         .with(doubleSubmitCsrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized());
 
         mockMvc.perform(get(API_URL + "/room/211").param("date", DATE_1.toString()))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
