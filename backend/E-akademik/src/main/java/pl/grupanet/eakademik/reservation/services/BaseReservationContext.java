@@ -1,4 +1,4 @@
-package pl.grupanet.eakademik.reservation.services.laundry;
+package pl.grupanet.eakademik.reservation.services;
 
 import lombok.NonNull;
 import org.commons.RoomNumber;
@@ -8,25 +8,27 @@ import org.commons.users.ResidentId;
 import pl.grupanet.eakademik.dormitory.DormitorySpecification;
 import pl.grupanet.eakademik.dormitory.repositories.DormitoryRepository;
 import pl.grupanet.eakademik.dormitory.slots.SlotsCalculator;
+import pl.grupanet.eakademik.dormitory.slots.SlotsRoomSpecification;
 import pl.grupanet.eakademik.reservation.ReservationId;
+import pl.grupanet.eakademik.reservation.services.dto.BaseReservationContextDto;
 import pl.grupanet.eakademik.user.UserProfileRepository;
 import pl.grupanet.eakademik.user.dto.ResidentDto;
 
 import java.time.LocalDateTime;
 import java.util.UUID;
 
-class ReservationContext {
-    private final UserProfileRepository userProfileRepository;
-    private final DormitoryRepository dormitoryRepository;
+public class BaseReservationContext {
+    protected final UserProfileRepository userProfileRepository;
+    protected final DormitoryRepository dormitoryRepository;
 
-    public ReservationContext(@NonNull final UserProfileRepository userProfileRepository,
-                              @NonNull final DormitoryRepository dormitoryRepository) {
+    protected BaseReservationContext(@NonNull final UserProfileRepository userProfileRepository,
+                                     @NonNull final DormitoryRepository dormitoryRepository) {
         this.userProfileRepository = userProfileRepository;
         this.dormitoryRepository = dormitoryRepository;
     }
 
-    public ReservationContextDto prepareContext(UUID residentUUID, LocalDateTime reservationDate,
-                                                String roomToReserveId, int slotNumberId) {
+    protected ReservationContextSnapshot prepareContext(UUID residentUUID, LocalDateTime reservationDate,
+                                                        String roomToReserveId, int slotNumberId) {
         if (reservationDate == null) {
             throw new IllegalArgumentException("Reservation date is required");
         }
@@ -37,7 +39,7 @@ class ReservationContext {
         ResidentDto residentDto = userProfileRepository.findByResidentId(residentId);
 
         DormitorySpecification dormitorySpecification = dormitoryRepository.get(residentDto.dormitoryId());
-        SlotsCalculator slotsCalculator = dormitorySpecification.slotsRoomSpecification()
+        SlotsCalculator slotsCalculator = getSlotsRoomSpecification(dormitorySpecification)
                 .getCalculatorByRoomName(roomNumber)
                 .choose(reservationDate);
         TimeSlot timeSlot = slotsCalculator.calculateSlotHoursById(slotNumber);
@@ -47,6 +49,10 @@ class ReservationContext {
 
         ReservationId reservationId = new ReservationId(residentDto.dormitoryId(), roomNumber, slotNumber);
 
-        return new ReservationContextDto(residentDto, reservationId, timeSlot);
+        return new BaseReservationContextDto(residentDto, reservationId, timeSlot);
+    }
+
+    protected SlotsRoomSpecification getSlotsRoomSpecification(DormitorySpecification specification) {
+        return specification.slotsRoomSpecification();
     }
 }

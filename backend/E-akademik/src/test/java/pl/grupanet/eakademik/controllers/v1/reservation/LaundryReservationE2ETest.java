@@ -298,9 +298,16 @@ class LaundryReservationE2ETest {
                 .findFirst()
                 .orElseThrow()
                 .split(";", 2)[0];
+        String xsrfCookie = cookies.stream()
+                .filter(c -> c.startsWith("XSRF-TOKEN="))
+                .findFirst()
+                .orElseThrow()
+                .split(";", 2)[0];
+        String xsrfTokenValue = xsrfCookie.substring("XSRF-TOKEN=".length());
 
         HttpHeaders headers = new HttpHeaders();
-        headers.add(HttpHeaders.COOKIE, jwtCookie);
+        headers.add(HttpHeaders.COOKIE, jwtCookie + "; " + xsrfCookie);
+        headers.set("X-XSRF-TOKEN", xsrfTokenValue);
         return headers;
     }
 }
