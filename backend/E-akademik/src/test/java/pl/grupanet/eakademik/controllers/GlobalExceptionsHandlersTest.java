@@ -2,6 +2,7 @@ package pl.grupanet.eakademik.controllers;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -72,6 +73,18 @@ class GlobalExceptionsHandlersTest {
     }
 
     @Test
+    void shouldReturnConflictWithFixedMessageForDataIntegrityViolationException() {
+        DataIntegrityViolationException exception = new DataIntegrityViolationException(
+                "duplicate key value violates unique constraint \"users_email_key\""
+        );
+
+        ResponseEntity<String> response = handler.handleDataIntegrityViolation(exception);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(response.getBody()).isEqualTo("Resource already exists or conflicts with existing data");
+    }
+
+    @Test
     void shouldInterceptExceptionsThroughSpringMvcPipeline() throws Exception {
         mockMvc.perform(get("/test/illegal-argument"))
                 .andExpect(status().isBadRequest())
@@ -88,6 +101,10 @@ class GlobalExceptionsHandlersTest {
         mockMvc.perform(get("/test/auth-error"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(content().string("Invalid credentials"));
+
+        mockMvc.perform(get("/test/data-integrity"))
+                .andExpect(status().isConflict())
+                .andExpect(content().string("Resource already exists or conflicts with existing data"));
     }
 
     @RestController
@@ -111,6 +128,11 @@ class GlobalExceptionsHandlersTest {
         @GetMapping("/test/auth-error")
         void throwAuthError() {
             throw new BadCredentialsException("Secret details");
+        }
+
+        @GetMapping("/test/data-integrity")
+        void throwDataIntegrity() {
+            throw new DataIntegrityViolationException("SQL constraint details");
         }
     }
 }
