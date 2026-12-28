@@ -45,12 +45,13 @@ function RootStack() {
 }
 
 export default function RootLayout() {
-  const [loading, setLoading] = useState(true);
+  const { token } = useSession();
+  const [loading, setLoading] = useState(!token);
 
   useEffect(() => {
     const timer = setTimeout(() => {
       setLoading(false);
-    }, 1500);
+    }, 1000);
 
     return () => clearTimeout(timer);
   }, []);
