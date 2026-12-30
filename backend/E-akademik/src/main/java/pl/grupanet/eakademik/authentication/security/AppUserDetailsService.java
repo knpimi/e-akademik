@@ -31,7 +31,7 @@ class AppUserDetailsService implements UserDetailsService {
                 .map(user -> new User(
                         user.email().toString(),
                         user.passwordHash(),
-                        List.of(new SimpleGrantedAuthority("ROLE_" + user.role().name()))
+                        List.of(new SimpleGrantedAuthority(user.role().asAuthority()))
                 ))
                 .orElseThrow(() -> new UsernameNotFoundException("User not found"));
     }

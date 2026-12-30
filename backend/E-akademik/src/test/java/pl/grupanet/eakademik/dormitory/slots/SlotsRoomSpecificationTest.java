@@ -49,15 +49,16 @@ class SlotsRoomSpecificationTest {
     }
 
     @Test
-    void shouldReturnNullWhenGettingCalculatorForNonExistentRoom() {
+    void shouldThrowExceptionWhenGettingCalculatorForNonExistentRoom() {
         ChooseSlotsCalculator calculatorMock = mock(ChooseSlotsCalculator.class);
         SlotsRoomSpecification spec = new SlotsRoomSpecification.Builder()
                 .add("Pralnia Parter", calculatorMock)
                 .build();
 
-        ChooseSlotsCalculator retrieved = spec.getCalculatorByRoomName(new RoomNumber("Nieznana Pralnia"));
-
-        assertNull(retrieved);
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> spec.getCalculatorByRoomName(new RoomNumber("Nieznana Pralnia"))
+        );
     }
 
     @Test

@@ -66,7 +66,7 @@ class LaundryReservationE2ETest {
         ResponseEntity<String> unauthenticated = restTemplate.getForEntity(
                 RESERVATION_API_URL + "/room/211?date={date}", String.class, DATE_1
         );
-        assertEquals(HttpStatus.FORBIDDEN, unauthenticated.getStatusCode());
+        assertEquals(HttpStatus.UNAUTHORIZED, unauthenticated.getStatusCode());
 
         // 2. Seed ADMIN, register STAFF and two RESIDENTs in Ds-3 Bartek
         userRepository.save(new RegisteredUser(
@@ -298,9 +298,16 @@ class LaundryReservationE2ETest {
                 .findFirst()
                 .orElseThrow()
                 .split(";", 2)[0];
+        String xsrfCookie = cookies.stream()
+                .filter(c -> c.startsWith("XSRF-TOKEN="))
+                .findFirst()
+                .orElseThrow()
+                .split(";", 2)[0];
+        String xsrfTokenValue = xsrfCookie.substring("XSRF-TOKEN=".length());
 
         HttpHeaders headers = new HttpHeaders();
-        headers.add(HttpHeaders.COOKIE, jwtCookie);
+        headers.add(HttpHeaders.COOKIE, jwtCookie + "; " + xsrfCookie);
+        headers.set("X-XSRF-TOKEN", xsrfTokenValue);
         return headers;
     }
 }

@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,7 +20,9 @@ import pl.grupanet.eakademik.reservation.dto.ReservationStatus;
 import pl.grupanet.eakademik.reservation.entities.LaundryReservationJpaRepository;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -186,6 +189,44 @@ class AppReservationConcurrencyTest {
 
         assertEquals(1, acceptedCount);
         assertEquals(1, all.size());
+    }
 
+    @Test
+    void shouldAllowOnlyOneReservationWhenSameResidentReservesEmptySlotConcurrently() throws InterruptedException {
+        int threads = 2;
+        ExecutorService executor = Executors.newFixedThreadPool(threads);
+        CountDownLatch readyLatch = new CountDownLatch(threads);
+        CountDownLatch startLatch = new CountDownLatch(1);
+
+        AtomicInteger successCount = new AtomicInteger(0);
+        List<Exception> failures = new CopyOnWriteArrayList<>();
+
+        for (int i = 0; i < threads; i++) {
+            executor.submit(() -> {
+                readyLatch.countDown();
+                try {
+                    startLatch.await();
+                    reservationRepository.reserve(reservationId, resident1, reservationDate);
+                    successCount.incrementAndGet();
+                } catch (Exception e) {
+                    failures.add(e);
+                }
+            });
+        }
+
+        readyLatch.await();
+        startLatch.countDown();
+
+        executor.shutdown();
+        assertTrue(executor.awaitTermination(5, TimeUnit.SECONDS));
+
+        assertEquals(1, successCount.get());
+        assertEquals(1, failures.size());
+        assertTrue(
+                failures.getFirst() instanceof DataIntegrityViolationException
+                        || failures.getFirst() instanceof IllegalArgumentException,
+                () -> "Unexpected failure type: " + failures.getFirst().getClass().getName()
+        );
+        assertEquals(1, jpaRepository.count());
     }
 }

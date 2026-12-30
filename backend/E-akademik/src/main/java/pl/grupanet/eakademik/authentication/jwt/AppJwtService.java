@@ -1,7 +1,6 @@
 package pl.grupanet.eakademik.authentication.jwt;
 
 import io.jsonwebtoken.Claims;
-import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
@@ -36,26 +35,25 @@ class AppJwtService implements TokenService {
     }
 
     @Override
-    public Email extractEmail(String token) {
-        return new Email(extractAllClaims(token).getSubject());
-    }
-
-    @Override
-    public UserId extractUserId(String token) {
-        String rawId = extractAllClaims(token).get("userId", String.class);
-        if (rawId == null) throw new IllegalArgumentException("Invalid token");
-        return new UserId(UUID.fromString(rawId));
-    }
-
-    @Override
-    public boolean isTokenValid(String token, Email expectedEmail) {
-        try {
-            Claims claims = extractAllClaims(token);
-            Email email = new Email(claims.getSubject());
-            return email.equals(expectedEmail) && claims.getExpiration().after(new Date());
-        } catch (JwtException | IllegalArgumentException e) {
-            return false;
+    public ParsedToken parseToken(String token) {
+        Claims claims = extractAllClaims(token);
+        Date expiration = claims.getExpiration();
+        if (expiration == null || !expiration.after(new Date())) {
+            throw new IllegalArgumentException("Invalid token");
         }
+
+        String rawEmail = claims.getSubject();
+        String rawId = claims.get("userId", String.class);
+        String rawRole = claims.get("role", String.class);
+        if (rawEmail == null || rawId == null || rawRole == null) {
+            throw new IllegalArgumentException("Invalid token");
+        }
+
+        return new ParsedToken(
+                new UserId(UUID.fromString(rawId)),
+                new Email(rawEmail),
+                Role.valueOf(rawRole)
+        );
     }
 
     private Claims extractAllClaims(String token) {

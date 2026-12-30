@@ -58,18 +58,12 @@ class AppReservationRepository<E extends BaseReservationEntity> implements Reser
     public TermSnapshot reserve(@NonNull final ReservationId id,
                                 @NonNull final ResidentId residentId,
                                 @NonNull final LocalDate reservationDate) {
-        ReservationEmbeddableId reservationEmbeddableId = ReservationEmbeddableId.from(id, residentId, reservationDate);
-        List<E> entities = jpaRepository.findAllById_UniversityNameAndId_DormitoryNameAndId_RoomNumberAndId_SlotNumberAndId_ReservationDate(
-                reservationEmbeddableId.getUniversityName(),
-                reservationEmbeddableId.getDormitoryName(),
-                reservationEmbeddableId.getRoomNumber(),
-                reservationEmbeddableId.getSlotNumber(),
-                reservationDate
-        );
+        List<E> entities = findSlotEntitiesWithLock(id, reservationDate);
+
         List<Term> reservations = mapToReservationList(entities);
 
         validateReserveStatuses(reservations, residentId);
-        if (isSlotAlreadyAccepted(id, reservationDate)) {
+        if (hasAcceptedReservation(entities)) {
             throw new IllegalArgumentException("Slot already accepted");
         }
 
@@ -114,19 +108,27 @@ class AppReservationRepository<E extends BaseReservationEntity> implements Reser
         entity.setAcceptedById(acceptedReservation.getAcceptedId().getIdAsUUID());
         jpaRepository.save(entity);
 
+        jpaRepository.deleteAllByOwnerIdAndStatus(residentId.getIdAsUUID(), ReservationStatus.RESERVED);
         return acceptedReservation.toDto();
     }
 
     private boolean isSlotAlreadyAccepted(ReservationId reservationId, LocalDate reservationDate) {
+        return hasAcceptedReservation(findSlotEntitiesWithLock(reservationId, reservationDate));
+    }
+
+    private List<E> findSlotEntitiesWithLock(ReservationId reservationId, LocalDate reservationDate) {
         DormitoryId dormitoryId = reservationId.dormitoryId();
         return jpaRepository.findAllForSlotWithLock(
-                        dormitoryId.getUniversityName(),
-                        dormitoryId.getDormitoryName().toString(),
-                        reservationId.roomNumber().toString(),
-                        reservationId.slotNumber().getNumberAsInt(),
-                        reservationDate
-                ).stream().
-                anyMatch(entity -> entity.getStatus() == ReservationStatus.ACCEPTED);
+                dormitoryId.getUniversityName(),
+                dormitoryId.getDormitoryName().toString(),
+                reservationId.roomNumber().toString(),
+                reservationId.slotNumber().getNumberAsInt(),
+                reservationDate
+        );
+    }
+
+    private boolean hasAcceptedReservation(List<E> entities) {
+        return entities.stream().anyMatch(entity -> entity.getStatus() == ReservationStatus.ACCEPTED);
     }
 
     @Override

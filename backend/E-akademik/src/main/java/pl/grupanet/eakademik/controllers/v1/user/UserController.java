@@ -10,11 +10,18 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.commons.DormitoryId;
 import org.commons.Name;
+import org.commons.Role;
 import org.commons.RoomNumber;
 import org.commons.users.ResidentId;
 import org.commons.users.StaffId;
+import org.commons.users.UserId;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import pl.grupanet.eakademik.dormitory.spec.pk.UniversityNames;
 import pl.grupanet.eakademik.user.UserProfileRepository;
@@ -96,36 +103,41 @@ class UserController {
 
     @Operation(
             summary = "Get a resident profile by ID",
-            description = "Returns the profile details of a dormitory resident by their UUID. Requires authentication."
+            description = "Returns the profile details of a dormitory resident by their UUID. " +
+                    "STAFF and ADMIN can access any resident profile; RESIDENT can only access their own profile."
     )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Resident profile found",
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ResidentResponse.class))),
             @ApiResponse(responseCode = "400", description = "Resident not found or invalid UUID",
                     content = @Content(mediaType = "text/plain", schema = @Schema(implementation = String.class))),
-            @ApiResponse(responseCode = "403", description = "Authentication required", content = @Content)
+            @ApiResponse(responseCode = "403", description = "Access denied (residents can only access their own profile)", content = @Content)
     })
+    @PreAuthorize("hasAnyRole('RESIDENT', 'STAFF', 'ADMIN')")
     @GetMapping("/resident/{id}")
     ResponseEntity<ResidentResponse> getResident(
-            @Parameter(description = "Resident UUID", required = true) @PathVariable UUID id
+            @AuthenticationPrincipal UserId userId,
+            @Parameter(description = "Resident UUID", required = true) @PathVariable UUID id,
+            Authentication authentication
     ) {
-        ResidentId residentId = new ResidentId(id);
-        ResidentDto residentDto = userProfileRepository.findByResidentId(residentId);
-
+        validateResidentReadAccess(id, userId, authentication);
+        ResidentDto residentDto = userProfileRepository.findByResidentId(new ResidentId(id));
         return ResponseEntity.ok(dtoToResponse(residentDto));
     }
 
     @Operation(
-            summary = "Get a staff profile by ID",
-            description = "Returns the profile details of an administration staff member by their UUID. Requires authentication."
+            summary = "Get a staff profile by ID (STAFF and ADMIN only)",
+            description = "Returns the profile details of an administration staff member by their UUID. " +
+                    "Requires an active session with the STAFF or ADMIN role."
     )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Staff profile found",
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = StaffResponse.class))),
             @ApiResponse(responseCode = "400", description = "Staff member not found or invalid UUID",
                     content = @Content(mediaType = "text/plain", schema = @Schema(implementation = String.class))),
-            @ApiResponse(responseCode = "403", description = "Authentication required", content = @Content)
+            @ApiResponse(responseCode = "403", description = "Access denied (STAFF or ADMIN role required)", content = @Content)
     })
+    @PreAuthorize("hasAnyRole('STAFF', 'ADMIN')")
     @GetMapping("/staff/{id}")
     ResponseEntity<StaffResponse> getStaff(
             @Parameter(description = "Staff member UUID", required = true) @PathVariable UUID id
@@ -137,15 +149,17 @@ class UserController {
     }
 
     @Operation(
-            summary = "Get multiple resident profiles by IDs",
-            description = "Returns a map of resident UUIDs to resident profiles for the requested IDs. Missing IDs are omitted. Requires authentication."
+            summary = "Get multiple resident profiles by IDs (STAFF and ADMIN only)",
+            description = "Returns a map of resident UUIDs to resident profiles for the requested IDs. Missing IDs are omitted. " +
+                    "Requires an active session with the STAFF or ADMIN role."
     )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Resident profiles retrieved"),
             @ApiResponse(responseCode = "400", description = "Invalid query parameters",
                     content = @Content(mediaType = "text/plain", schema = @Schema(implementation = String.class))),
-            @ApiResponse(responseCode = "403", description = "Authentication required", content = @Content)
+            @ApiResponse(responseCode = "403", description = "Access denied (STAFF or ADMIN role required)", content = @Content)
     })
+    @PreAuthorize("hasAnyRole('STAFF', 'ADMIN')")
     @GetMapping("/residents")
     ResponseEntity<Map<UUID, ResidentResponse>> getResidents(
             @Parameter(description = "List of resident UUIDs", required = true) @RequestParam List<UUID> ids
@@ -164,15 +178,17 @@ class UserController {
     }
 
     @Operation(
-            summary = "Get multiple staff profiles by IDs",
-            description = "Returns a map of staff UUIDs to staff profiles for the requested IDs. Missing IDs are omitted. Requires authentication."
+            summary = "Get multiple staff profiles by IDs (STAFF and ADMIN only)",
+            description = "Returns a map of staff UUIDs to staff profiles for the requested IDs. Missing IDs are omitted. " +
+                    "Requires an active session with the STAFF or ADMIN role."
     )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Staff profiles retrieved"),
             @ApiResponse(responseCode = "400", description = "Invalid query parameters",
                     content = @Content(mediaType = "text/plain", schema = @Schema(implementation = String.class))),
-            @ApiResponse(responseCode = "403", description = "Authentication required", content = @Content)
+            @ApiResponse(responseCode = "403", description = "Access denied (STAFF or ADMIN role required)", content = @Content)
     })
+    @PreAuthorize("hasAnyRole('STAFF', 'ADMIN')")
     @GetMapping("/staff")
     ResponseEntity<Map<UUID, StaffResponse>> getStaffs(
             @Parameter(description = "List of staff member UUIDs", required = true) @RequestParam List<UUID> ids
@@ -188,6 +204,18 @@ class UserController {
         map.forEach((staffId, staffDto) -> staff.put(staffId.getIdAsUUID(), dtoToResponse(staffDto)));
 
         return ResponseEntity.ok(staff);
+    }
+
+    private void validateResidentReadAccess(UUID targetId, UserId authenticatedUserId, Authentication authentication) {
+        if(authentication != null && authentication.getAuthorities() != null) {
+            Collection<? extends GrantedAuthority> grantedAuthorities = authentication.getAuthorities();
+            for (GrantedAuthority grantedAuthority : grantedAuthorities) {
+                if (Role.STAFF.asAuthority().equals(grantedAuthority.getAuthority()) || Role.ADMIN.asAuthority().equals(grantedAuthority.getAuthority()))
+                    return;
+            }
+        }
+        if(authenticatedUserId == null) throw new AuthenticationCredentialsNotFoundException("Authenticated user ID is missing");
+        if(!targetId.equals(authenticatedUserId.getIdAsUUID())) throw new AccessDeniedException("Resident can only get its own data");
     }
 
     private ResidentResponse dtoToResponse(ResidentDto residentDto) {

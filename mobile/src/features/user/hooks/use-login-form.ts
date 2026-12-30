@@ -4,6 +4,8 @@ import { hideToast, showToast } from "@/components/ui/toast";
 import { login } from "@/features/user/user-api";
 import { loginSchema } from "../user-schema";
 import { useSession } from "../use-session";
+import { getRoleFromJwt } from "../jwt";
+import { router } from "expo-router";
 
 const messages = {
   bad_credentials: "Zły email lub hasło",
@@ -45,6 +47,10 @@ export function useLoginForm() {
       const result = await login(parsed.data.email, parsed.data.password);
       if (!result.ok) {
         showToast(messages[result.reason]);
+        return;
+      }
+      if (getRoleFromJwt(result.token) !== "RESIDENT") {
+        router.replace("/wrong-role");
         return;
       }
       await signIn(result.token);

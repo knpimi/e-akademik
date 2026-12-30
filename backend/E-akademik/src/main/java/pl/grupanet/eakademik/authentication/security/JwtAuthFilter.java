@@ -7,29 +7,25 @@ import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
-import org.commons.users.UserId;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.core.userdetails.UserDetails;
-import org.springframework.security.core.userdetails.UserDetailsService;
-import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.web.filter.OncePerRequestFilter;
-import pl.grupanet.eakademik.authentication.Email;
+import pl.grupanet.eakademik.authentication.jwt.ParsedToken;
 import pl.grupanet.eakademik.authentication.jwt.TokenService;
 
 import java.io.IOException;
+import java.util.List;
 import java.util.Objects;
 
 @Slf4j
 class JwtAuthFilter extends OncePerRequestFilter {
 
     private final TokenService tokenService;
-    private final UserDetailsService userDetailsService;
 
-    public JwtAuthFilter(TokenService tokenService, UserDetailsService userDetailsService) {
+    public JwtAuthFilter(TokenService tokenService) {
         this.tokenService = tokenService;
-        this.userDetailsService = userDetailsService;
     }
 
     @Override
@@ -38,19 +34,15 @@ class JwtAuthFilter extends OncePerRequestFilter {
 
         if (authorizationToken != null && SecurityContextHolder.getContext().getAuthentication() == null) {
             try {
-                Email email = tokenService.extractEmail(authorizationToken);
-                UserId userId = tokenService.extractUserId(authorizationToken);
-
-                if (email != null && userId != null) {
-                    UserDetails user = userDetailsService.loadUserByUsername(email.toString());
-
-                    if (tokenService.isTokenValid(authorizationToken, email)) {
-                        SecurityContextHolder.getContext().setAuthentication(
-                                new UsernamePasswordAuthenticationToken(userId, null, user.getAuthorities())
-                        );
-                    }
+                ParsedToken parsedToken = tokenService.parseToken(authorizationToken);
+                if (parsedToken != null) {
+                    SimpleGrantedAuthority authority =
+                            new SimpleGrantedAuthority("ROLE_" + parsedToken.role().name());
+                    SecurityContextHolder.getContext().setAuthentication(
+                            new UsernamePasswordAuthenticationToken(parsedToken.userId(), null, List.of(authority))
+                    );
                 }
-            } catch (JwtException | IllegalArgumentException | UsernameNotFoundException e) {
+            } catch (JwtException | IllegalArgumentException e) {
                 log.warn("Invalid JWT: {}", e.getMessage());
             }
         }

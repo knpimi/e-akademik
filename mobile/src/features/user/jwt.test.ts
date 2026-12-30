@@ -1,4 +1,9 @@
-import { isJwtExpired, jwtExpiryMs } from "./jwt";
+import {
+  getRoleFromJwt,
+  getUserIdFromJwt,
+  isJwtExpired,
+  jwtExpiryMs,
+} from "./jwt";
 
 const HOUR_MS = 60 * 60 * 1000;
 const NOW_MS = Date.UTC(2026, 0, 1, 12, 0, 0);
@@ -45,4 +50,25 @@ describe("jwt", () => {
       expect(isJwtExpired(token, NOW_MS)).toBe(true);
     },
   );
+
+  it.each([
+    ["RESIDENT", makeToken({ role: "RESIDENT" }), "RESIDENT"],
+    ["STAFF", makeToken({ role: "STAFF" }), "STAFF"],
+    ["no role claim", makeToken({ userId: "u1" }), null],
+    ["role is not a string", makeToken({ role: 1 }), null],
+    ["garbage token", "abc", null],
+    ["null token", null, null],
+  ])("role from token: %s", (_label, token, expected) => {
+    expect(getRoleFromJwt(token)).toBe(expected);
+  });
+
+  it.each([
+    ["userId present", makeToken({ userId: "u1" }), "u1"],
+    ["no userId claim", makeToken({ role: "RESIDENT" }), null],
+    ["userId is not a string", makeToken({ userId: 42 }), null],
+    ["garbage token", "abc", null],
+    ["null token", null, null],
+  ])("userId from token: %s", (_label, token, expected) => {
+    expect(getUserIdFromJwt(token)).toBe(expected);
+  });
 });

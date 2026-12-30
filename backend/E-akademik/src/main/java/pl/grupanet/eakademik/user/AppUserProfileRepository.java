@@ -36,7 +36,7 @@ class AppUserProfileRepository implements UserProfileRepository {
     @Transactional(readOnly = true)
     @Override
     public ResidentDto findByResidentId(@NonNull ResidentId residentId) {
-        ResidentEntity resident = residentRepository.findById(residentId.getIdAsUUID()).orElseThrow(() -> new IllegalArgumentException("Resident not found"));
+        ResidentEntity resident = residentRepository.findById(residentId.getIdAsUUID()).orElseThrow(() -> new UserProfileNotFoundException("Resident not found"));
         return mapEntityToDto(resident);
     }
 
@@ -58,7 +58,7 @@ class AppUserProfileRepository implements UserProfileRepository {
     @Transactional(readOnly = true)
     @Override
     public StaffDto findByStaffId(@NonNull StaffId staffId) {
-        StaffEntity staff = staffRepository.findById(staffId.getIdAsUUID()).orElseThrow(() -> new IllegalArgumentException("Staff not found"));
+        StaffEntity staff = staffRepository.findById(staffId.getIdAsUUID()).orElseThrow(() -> new UserProfileNotFoundException("Staff not found"));
         return mapEntityToDto(staff);
     }
 
@@ -102,7 +102,7 @@ class AppUserProfileRepository implements UserProfileRepository {
     public ResidentDto updateResident(@NonNull ResidentDto residentDto) {
         dormitoryRepository.get(residentDto.dormitoryId());
         if (!residentRepository.existsById(residentDto.id().getIdAsUUID()))
-            throw new IllegalArgumentException("Resident not found");
+            throw new UserProfileNotFoundException("Resident not found");
         ResidentEntity updatedResident = residentRepository.save(mapDtoToEntity(residentDto));
         return mapEntityToDto(updatedResident);
     }
@@ -112,7 +112,7 @@ class AppUserProfileRepository implements UserProfileRepository {
     public StaffDto updateStaff(@NonNull StaffDto staffDto) {
         dormitoryRepository.get(staffDto.dormitoryId());
         if (!staffRepository.existsById(staffDto.id().getIdAsUUID()))
-            throw new IllegalArgumentException("Staff not found");
+            throw new UserProfileNotFoundException("Staff not found");
         StaffEntity updatedStaff = staffRepository.save(mapDtoToEntity(staffDto));
         return mapEntityToDto(updatedStaff);
     }
