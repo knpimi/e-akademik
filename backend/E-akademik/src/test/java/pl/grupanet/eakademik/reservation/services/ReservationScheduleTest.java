@@ -176,8 +176,16 @@ class ReservationScheduleTest {
         ReservationSchedule.Resolved rejectedResolved = schedule.resolve(
                 List.of(leftoverReserved, accepted), new ReservationViewer(rejectedResident.id().getIdAsUUID(), ds1, false), accessPolicy
         );
-        assertThat(rejectedResolved.toResult(Map.of(), Map.of(), dtoMapper::toDto).toRoomReservations(date, room211))
-                .isEmpty();
+        assertThat(rejectedResolved.requiredResidentIds()).isEmpty();
+        assertThat(rejectedResolved.requiredStaffIds()).isEmpty();
+
+        List<ReservationDTO> rejectedDtos = rejectedResolved
+                .toResult(Map.of(), Map.of(), dtoMapper::toDto)
+                .toRoomReservations(date, room211);
+        assertThat(rejectedDtos).hasSize(1);
+        assertThat(rejectedDtos.getFirst().status()).isEqualTo(ReservationStatus.ACCEPTED);
+        assertThat(rejectedDtos.getFirst().reservedBy()).isEmpty();
+        assertThat(rejectedDtos.getFirst().approvedBy()).isNull();
     }
 
     @Test

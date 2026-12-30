@@ -123,7 +123,7 @@ class ReservationSchedule {
                                 slot.representative(),
                                 plan.slotsCalculator().calculateSlotHoursById(slot.representative().id().slotNumber()),
                                 slot.ownerIds().stream().map(residentsById::get).toList(),
-                                slot.representative().acceptedById() != null
+                                !slot.ownerIds().isEmpty() && slot.representative().acceptedById() != null
                                         ? staffById.get(slot.representative().acceptedById())
                                         : null
                         ))
@@ -238,7 +238,7 @@ class ReservationSchedule {
                         .ifPresent(resolvedSlot -> {
                             resolvedSlots.add(resolvedSlot);
                             requiredResidentIds.addAll(resolvedSlot.ownerIds());
-                            if (resolvedSlot.representative().acceptedById() != null) {
+                            if (!resolvedSlot.ownerIds().isEmpty() && resolvedSlot.representative().acceptedById() != null) {
                                 requiredStaffIds.add(resolvedSlot.representative().acceptedById());
                             }
                         });
@@ -268,9 +268,9 @@ class ReservationSchedule {
                 .findFirst();
         if (accepted.isPresent()) {
             TermSnapshot acceptedSnapshot = accepted.get();
-            if (requestedStatuses.contains(ReservationStatus.ACCEPTED)
-                    && accessPolicy.canView(acceptedSnapshot, viewer)) {
-                List<ResidentId> owners = acceptedSnapshot.ownerId() != null
+            if (requestedStatuses.contains(ReservationStatus.ACCEPTED)) {
+                boolean canView = accessPolicy.canView(acceptedSnapshot, viewer);
+                List<ResidentId> owners = canView && acceptedSnapshot.ownerId() != null
                         ? List.of(acceptedSnapshot.ownerId())
                         : List.of();
                 return Optional.of(new ResolvedSlot(acceptedSnapshot, owners));

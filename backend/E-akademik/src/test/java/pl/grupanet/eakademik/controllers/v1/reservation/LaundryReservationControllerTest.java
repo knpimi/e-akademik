@@ -278,9 +278,12 @@ class LaundryReservationControllerTest {
                         .with(authAs(resident2, Role.RESIDENT))
                         .param("date", DATE_1.toString()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(7)))
-                .andExpect(jsonPath("$[0].slotNumber").value(1))
-                .andExpect(jsonPath("$[0].status").value("OPEN"));
+                .andExpect(jsonPath("$[0].slotNumber").value(0))
+                .andExpect(jsonPath("$[0].status").value("ACCEPTED"))
+                .andExpect(jsonPath("$[0].reservedBy", hasSize(0)))
+                .andExpect(jsonPath("$[0].approvedBy").doesNotExist())
+                .andExpect(jsonPath("$[1].slotNumber").value(1))
+                .andExpect(jsonPath("$[1].status").value("OPEN"));
 
         mockMvc.perform(get(API_URL + "/room/211")
                         .with(authAs(resident2, Role.RESIDENT))
