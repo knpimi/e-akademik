@@ -4,9 +4,11 @@ import { Ionicons } from "@expo/vector-icons";
 import Toast, { type ToastConfigParams } from "react-native-toast-message";
 import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 
-export function showToast(message: string) {
+type ToastType = "error" | "success";
+
+export function showToast(message: string, type: ToastType = "error") {
   Toast.show({
-    type: "error",
+    type,
     text1: message,
   });
 }
@@ -28,8 +30,22 @@ function ErrorToast({ text1, hide }: ToastConfigParams<unknown>) {
   );
 }
 
+function SuccessToast({ text1, hide }: ToastConfigParams<unknown>) {
+  return (
+    <Pressable
+      accessibilityRole="alert"
+      onPress={() => hide()}
+      style={[styles.toast, styles.toastSuccess]}
+    >
+      <Ionicons name="checkmark-circle" size={22} color="#16A34A" />
+      <Text style={styles.text}>{text1}</Text>
+    </Pressable>
+  );
+}
+
 const config = {
   error: ErrorToast,
+  success: SuccessToast,
 };
 
 export function ToastHost() {
@@ -65,6 +81,9 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.12,
     shadowRadius: 16,
     elevation: 6,
+  },
+  toastSuccess: {
+    borderColor: "#BBE5C8",
   },
   text: {
     flex: 1,
