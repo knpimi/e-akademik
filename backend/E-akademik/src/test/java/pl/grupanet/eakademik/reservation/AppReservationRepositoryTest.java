@@ -116,10 +116,17 @@ class AppReservationRepositoryTest {
 
     @Test
     void shouldReserveSlotWhenNoExistingReservations() {
-        stubSlotQuery(List.of());
+        stubSlotQueryLock(List.of());
 
         TermSnapshot snapshot = repository.reserve(reservationId, residentId, reservationDate);
 
+        verify(jpaRepository, times(1)).findAllForSlotWithLock(
+                reservationId.dormitoryId().getUniversityName(),
+                reservationId.dormitoryId().getDormitoryName().toString(),
+                reservationId.roomNumber().toString(),
+                reservationId.slotNumber().getNumberAsInt(),
+                reservationDate
+        );
         ArgumentCaptor<TestReservationEntity> entityCaptor = ArgumentCaptor.forClass(TestReservationEntity.class);
         verify(jpaRepository).save(entityCaptor.capture());
 
@@ -138,10 +145,17 @@ class AppReservationRepositoryTest {
     void shouldAllowAnotherResidentToReserveSameSlot() {
         ResidentId otherResident = new ResidentId(UUID.randomUUID());
         TestReservationEntity existingEntity = createEntity(reservationId, otherResident, reservationDate, ReservationStatus.RESERVED, null);
-        stubSlotQuery(List.of(existingEntity));
+        stubSlotQueryLock(List.of(existingEntity));
 
         TermSnapshot snapshot = repository.reserve(reservationId, residentId, reservationDate);
 
+        verify(jpaRepository, times(1)).findAllForSlotWithLock(
+                reservationId.dormitoryId().getUniversityName(),
+                reservationId.dormitoryId().getDormitoryName().toString(),
+                reservationId.roomNumber().toString(),
+                reservationId.slotNumber().getNumberAsInt(),
+                reservationDate
+        );
         verify(jpaRepository).save(any(TestReservationEntity.class));
         assertEquals(ReservationStatus.RESERVED, snapshot.status());
         assertEquals(residentId, snapshot.ownerId());
@@ -150,7 +164,7 @@ class AppReservationRepositoryTest {
     @Test
     void shouldThrowExceptionWhenResidentAlreadyReservedSameSlot() {
         TestReservationEntity existingEntity = createEntity(reservationId, residentId, reservationDate, ReservationStatus.RESERVED, null);
-        stubSlotQuery(List.of(existingEntity));
+        stubSlotQueryLock(List.of(existingEntity));
 
         assertThrows(
                 IllegalArgumentException.class,
@@ -215,14 +229,6 @@ class AppReservationRepositoryTest {
                 List.of(ReservationStatus.ACCEPTED),
                 List.of(reservationDate)
         )).thenReturn(List.of(acceptedInOtherRoom));
-
-        lenient().when(jpaRepository.findAllById_UniversityNameAndId_DormitoryNameAndId_RoomNumberAndId_SlotNumberAndId_ReservationDate(
-                reservationId.dormitoryId().getUniversityName(),
-                reservationId.dormitoryId().getDormitoryName().toString(),
-                reservationId.roomNumber().toString(),
-                reservationId.slotNumber().getNumberAsInt(),
-                reservationDate
-        )).thenReturn(List.of(myPendingReservation));
 
         when(jpaRepository.findById(embeddableId)).thenReturn(Optional.of(myPendingReservation));
 
@@ -342,16 +348,6 @@ class AppReservationRepositoryTest {
                 () -> repository.cancelByOwner(reservationId, residentId, reservationDate)
         );
         verify(jpaRepository, never()).delete(any());
-    }
-
-    private void stubSlotQuery(List<TestReservationEntity> entities) {
-        when(jpaRepository.findAllById_UniversityNameAndId_DormitoryNameAndId_RoomNumberAndId_SlotNumberAndId_ReservationDate(
-                reservationId.dormitoryId().getUniversityName(),
-                reservationId.dormitoryId().getDormitoryName().toString(),
-                reservationId.roomNumber().toString(),
-                reservationId.slotNumber().getNumberAsInt(),
-                reservationDate
-        )).thenReturn(entities);
     }
 
     private void stubSlotQueryLock(List<TestReservationEntity> entities) {
