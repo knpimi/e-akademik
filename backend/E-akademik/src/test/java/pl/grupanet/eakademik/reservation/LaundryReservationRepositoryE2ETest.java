@@ -140,11 +140,72 @@ class LaundryReservationRepositoryE2ETest {
                 List.of(ReservationStatus.RESERVED, ReservationStatus.ACCEPTED),
                 List.of(date2)
         );
-        assertEquals(1, remainingOnDate2.size());
-        assertEquals(slot2, remainingOnDate2.getFirst().id());
+        assertTrue(remainingOnDate2.isEmpty());
 
         TermSnapshot reReserved = laundryReservationRepository.reserve(slot1, resident3, date1);
         assertEquals(ReservationStatus.RESERVED, reReserved.status());
         assertEquals(resident3, reReserved.ownerId());
+    }
+
+    @Test
+    void shouldDeleteOnlyAcceptedResidentsRemainingReservedRowsOnAccept() {
+        DormitoryId dormitoryId = new DormitoryId.Builder(UniversityNames.values()[0], "Ds-3 Bartek").build();
+        SlotNumber slotNumber1 = new SlotNumber(1);
+        SlotNumber slotNumber2 = new SlotNumber(2);
+        ReservationId room1Slot1 = new ReservationId(dormitoryId, new RoomNumber("Pralnia-1"), slotNumber1);
+        ReservationId room1Slot2 = new ReservationId(dormitoryId, new RoomNumber("Pralnia-1"), slotNumber2);
+        ReservationId room2Slot1 = new ReservationId(dormitoryId, new RoomNumber("Pralnia-2"), slotNumber1);
+
+        ResidentId resident1 = new ResidentId(UUID.randomUUID());
+        ResidentId resident2 = new ResidentId(UUID.randomUUID());
+        StaffId staff = new StaffId(UUID.randomUUID());
+
+        LocalDate date1 = LocalDate.of(2026, 11, 20);
+        LocalDate date2 = LocalDate.of(2026, 11, 21);
+        LocalDate date3 = LocalDate.of(2026, 11, 22);
+
+        // Resident 1 already has an ACCEPTED reservation on another day — must survive future accept()
+        laundryReservationRepository.reserve(room1Slot1, resident1, date3);
+        laundryReservationRepository.accept(room1Slot1, resident1, staff, date3);
+
+        // Resident 1 reserves multiple slots (same room, another room, another day)
+        laundryReservationRepository.reserve(room1Slot1, resident1, date1);
+        laundryReservationRepository.reserve(room1Slot2, resident1, date1);
+        laundryReservationRepository.reserve(room2Slot1, resident1, date1);
+        laundryReservationRepository.reserve(room1Slot2, resident1, date2);
+
+        // Resident 2 reserves the same slot and another day — must not be affected
+        laundryReservationRepository.reserve(room1Slot1, resident2, date1);
+        laundryReservationRepository.reserve(room1Slot2, resident2, date2);
+
+        TermSnapshot accepted = laundryReservationRepository.accept(room1Slot1, resident1, staff, date1);
+        assertEquals(ReservationStatus.ACCEPTED, accepted.status());
+        assertEquals(resident1, accepted.ownerId());
+        assertEquals(staff, accepted.acceptedById());
+
+        // Failed accept() for resident 2 must not delete resident 2's RESERVED rows
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> laundryReservationRepository.accept(room1Slot1, resident2, staff, date1)
+        );
+
+        List<TermSnapshot> allAccepted = laundryReservationRepository.findAllTermsForSlotAndDate(
+                dormitoryId,
+                List.of(slotNumber1, slotNumber2),
+                List.of(ReservationStatus.ACCEPTED),
+                List.of(date1, date2, date3)
+        );
+        assertEquals(2, allAccepted.size());
+        assertTrue(allAccepted.stream().allMatch(s -> s.ownerId().equals(resident1)));
+
+        List<TermSnapshot> allReserved = laundryReservationRepository.findAllTermsForSlotAndDate(
+                dormitoryId,
+                List.of(slotNumber1, slotNumber2),
+                List.of(ReservationStatus.RESERVED),
+                List.of(date1, date2, date3)
+        );
+        assertEquals(2, allReserved.size());
+        assertTrue(allReserved.stream().allMatch(s -> s.ownerId().equals(resident2)));
+        assertEquals(4, jpaRepository.count());
     }
 }

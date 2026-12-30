@@ -9,6 +9,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import pl.grupanet.eakademik.dormitory.spec.pk.UniversityNames;
@@ -196,7 +197,9 @@ class AppReservationRepositoryTest {
 
         TermSnapshot snapshot = repository.accept(reservationId, residentId, staffId, reservationDate);
 
-        verify(jpaRepository).save(existingEntity);
+        InOrder inOrder = inOrder(jpaRepository);
+        inOrder.verify(jpaRepository).save(existingEntity);
+        inOrder.verify(jpaRepository).deleteAllByOwnerIdAndStatus(residentId.getIdAsUUID(), ReservationStatus.RESERVED);
         assertEquals(ReservationStatus.ACCEPTED, existingEntity.getStatus());
         assertEquals(staffId.getIdAsUUID(), existingEntity.getAcceptedById());
 
@@ -231,6 +234,7 @@ class AppReservationRepositoryTest {
 
         TermSnapshot snapshot = repository.accept(reservationId, residentId, staffId, reservationDate);
 
+        verify(jpaRepository).deleteAllByOwnerIdAndStatus(residentId.getIdAsUUID(), ReservationStatus.RESERVED);
         assertEquals(ReservationStatus.ACCEPTED, snapshot.status());
         assertEquals(reservationId, snapshot.id());
     }
@@ -239,12 +243,14 @@ class AppReservationRepositoryTest {
     void shouldThrowExceptionWhenAcceptingAlreadyAcceptedSlot() {
         ResidentId otherResident = new ResidentId(UUID.randomUUID());
         TestReservationEntity acceptedEntity = createEntity(reservationId, otherResident, reservationDate, ReservationStatus.ACCEPTED, staffId);
+        stubSlotQueryLock(List.of(acceptedEntity));
 
         assertThrows(
                 IllegalArgumentException.class,
                 () -> repository.accept(reservationId, residentId, staffId, reservationDate)
         );
         verify(jpaRepository, never()).save(any());
+        verify(jpaRepository, never()).deleteAllByOwnerIdAndStatus(any(), any());
     }
 
     @Test
@@ -257,6 +263,21 @@ class AppReservationRepositoryTest {
                 () -> repository.accept(reservationId, residentId, staffId, reservationDate)
         );
         verify(jpaRepository, never()).save(any());
+        verify(jpaRepository, never()).deleteAllByOwnerIdAndStatus(any(), any());
+    }
+
+    @Test
+    void shouldThrowExceptionWhenAcceptingAlreadyAcceptedOwnReservation() {
+        ReservationEmbeddableId embeddableId = ReservationEmbeddableId.from(reservationId, residentId, reservationDate);
+        TestReservationEntity acceptedEntity = createEntity(reservationId, residentId, reservationDate, ReservationStatus.ACCEPTED, staffId);
+        when(jpaRepository.findById(embeddableId)).thenReturn(Optional.of(acceptedEntity));
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> repository.accept(reservationId, residentId, staffId, reservationDate)
+        );
+        verify(jpaRepository, never()).save(any());
+        verify(jpaRepository, never()).deleteAllByOwnerIdAndStatus(any(), any());
     }
 
     // --- cancelByStaff ---

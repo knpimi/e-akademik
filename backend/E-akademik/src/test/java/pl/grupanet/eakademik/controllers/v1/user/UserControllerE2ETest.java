@@ -55,7 +55,7 @@ class UserControllerE2ETest {
         ResponseEntity<String> unauthenticatedResponse = restTemplate.getForEntity(
                 USER_API_URL + "/resident/{id}", String.class, UUID.randomUUID()
         );
-        assertEquals(HttpStatus.FORBIDDEN, unauthenticatedResponse.getStatusCode());
+        assertEquals(HttpStatus.UNAUTHORIZED, unauthenticatedResponse.getStatusCode());
 
         // 2. Seed ADMIN and authenticate via real HTTP login
         userRepository.save(new RegisteredUser(

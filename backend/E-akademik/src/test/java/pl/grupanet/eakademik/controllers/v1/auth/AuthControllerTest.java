@@ -85,7 +85,7 @@ class AuthControllerTest {
     }
 
     @Test
-    void shouldForbidStaffRegistrationWithoutAdminRole() throws Exception {
+    void shouldReturnUnauthorizedForAnonymousStaffRegistration() throws Exception {
         RegisterStaffRequest request = new RegisterStaffRequest(
                 UniversityNames.POLITECHNIKA_KRAKOWSKA,
                 "Ds-3 Bartek",
@@ -99,7 +99,7 @@ class AuthControllerTest {
                         .with(doubleSubmitCsrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -324,7 +324,7 @@ class AuthControllerTest {
                         .header(HttpHeaders.AUTHORIZATION, "Bearer invalid.jwt.token")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(staffRequest)))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized());
 
         assertFalse(userRepository.existsByEmail(new Email("staff.csrf.bypass@example.com")));
     }
