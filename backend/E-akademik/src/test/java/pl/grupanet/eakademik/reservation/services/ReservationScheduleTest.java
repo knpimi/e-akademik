@@ -189,6 +189,97 @@ class ReservationScheduleTest {
     }
 
     @Test
+    void shouldReturnFullAcceptedSlotForOwner() {
+        DormitoryId ds1 = dormitoryId("DS1");
+        LocalDateTime monday = LocalDateTime.of(2026, 11, 23, 8, 0);
+        LocalDate date = monday.toLocalDate();
+        RoomNumber room211 = new RoomNumber("211");
+        ReservationId slot0Id = new ReservationId(ds1, room211, new SlotNumber(0));
+
+        ResidentDto owner = resident(UUID.randomUUID(), ds1);
+        StaffDto staffDto = staff(UUID.randomUUID(), ds1);
+        TermSnapshot accepted = new TermSnapshot(slot0Id, ReservationStatus.ACCEPTED, date, owner.id(), staffDto.id());
+
+        ReservationSchedule schedule = new ReservationSchedule(
+                ds1, Map.of(date, monday), List.of(room211), slotsRoomSpec("211"), Set.of(ReservationStatus.ACCEPTED)
+        );
+        ReservationSchedule.Resolved resolved = schedule.resolve(
+                List.of(accepted), new ReservationViewer(owner.id().getIdAsUUID(), ds1, false), accessPolicy
+        );
+
+        assertThat(resolved.requiredResidentIds()).containsExactly(owner.id());
+        assertThat(resolved.requiredStaffIds()).containsExactly(staffDto.id());
+        List<ReservationDTO> dtos = resolved
+                .toResult(Map.of(owner.id(), owner), Map.of(staffDto.id(), staffDto), dtoMapper::toDto)
+                .toRoomReservations(date, room211);
+        assertThat(dtos).hasSize(1);
+        assertThat(dtos.getFirst().status()).isEqualTo(ReservationStatus.ACCEPTED);
+        assertThat(dtos.getFirst().reservedBy()).containsExactly(owner.toCommonDto());
+        assertThat(dtos.getFirst().approvedBy()).isEqualTo(staffDto.toCommonDto());
+    }
+
+    @Test
+    void shouldReturnFullAcceptedSlotForStaff() {
+        DormitoryId ds1 = dormitoryId("DS1");
+        LocalDateTime monday = LocalDateTime.of(2026, 11, 23, 8, 0);
+        LocalDate date = monday.toLocalDate();
+        RoomNumber room211 = new RoomNumber("211");
+        ReservationId slot0Id = new ReservationId(ds1, room211, new SlotNumber(0));
+
+        ResidentDto owner = resident(UUID.randomUUID(), ds1);
+        StaffDto staffDto = staff(UUID.randomUUID(), ds1);
+        TermSnapshot accepted = new TermSnapshot(slot0Id, ReservationStatus.ACCEPTED, date, owner.id(), staffDto.id());
+
+        ReservationSchedule schedule = new ReservationSchedule(
+                ds1, Map.of(date, monday), List.of(room211), slotsRoomSpec("211"), Set.of(ReservationStatus.ACCEPTED)
+        );
+        ReservationSchedule.Resolved resolved = schedule.resolve(
+                List.of(accepted), new ReservationViewer(staffDto.id().getIdAsUUID(), ds1, true), accessPolicy
+        );
+
+        assertThat(resolved.requiredResidentIds()).containsExactly(owner.id());
+        assertThat(resolved.requiredStaffIds()).containsExactly(staffDto.id());
+        List<ReservationDTO> dtos = resolved
+                .toResult(Map.of(owner.id(), owner), Map.of(staffDto.id(), staffDto), dtoMapper::toDto)
+                .toRoomReservations(date, room211);
+        assertThat(dtos).hasSize(1);
+        assertThat(dtos.getFirst().status()).isEqualTo(ReservationStatus.ACCEPTED);
+        assertThat(dtos.getFirst().reservedBy()).containsExactly(owner.toCommonDto());
+        assertThat(dtos.getFirst().approvedBy()).isEqualTo(staffDto.toCommonDto());
+    }
+
+    @Test
+    void shouldReturnAnonymizedAcceptedSlotForOtherResident() {
+        DormitoryId ds1 = dormitoryId("DS1");
+        LocalDateTime monday = LocalDateTime.of(2026, 11, 23, 8, 0);
+        LocalDate date = monday.toLocalDate();
+        RoomNumber room211 = new RoomNumber("211");
+        ReservationId slot0Id = new ReservationId(ds1, room211, new SlotNumber(0));
+
+        ResidentDto owner = resident(UUID.randomUUID(), ds1);
+        ResidentDto otherResident = resident(UUID.randomUUID(), ds1);
+        StaffDto staffDto = staff(UUID.randomUUID(), ds1);
+        TermSnapshot accepted = new TermSnapshot(slot0Id, ReservationStatus.ACCEPTED, date, owner.id(), staffDto.id());
+
+        ReservationSchedule schedule = new ReservationSchedule(
+                ds1, Map.of(date, monday), List.of(room211), slotsRoomSpec("211"), Set.of(ReservationStatus.ACCEPTED)
+        );
+        ReservationSchedule.Resolved resolved = schedule.resolve(
+                List.of(accepted), new ReservationViewer(otherResident.id().getIdAsUUID(), ds1, false), accessPolicy
+        );
+
+        assertThat(resolved.requiredResidentIds()).isEmpty();
+        assertThat(resolved.requiredStaffIds()).isEmpty();
+        List<ReservationDTO> dtos = resolved
+                .toResult(Map.of(), Map.of(), dtoMapper::toDto)
+                .toRoomReservations(date, room211);
+        assertThat(dtos).hasSize(1);
+        assertThat(dtos.getFirst().status()).isEqualTo(ReservationStatus.ACCEPTED);
+        assertThat(dtos.getFirst().reservedBy()).isEmpty();
+        assertThat(dtos.getFirst().approvedBy()).isNull();
+    }
+
+    @Test
     void shouldRejectInvalidPlanArgumentsAndMismatchedDateEntries() {
         DormitoryId ds1 = dormitoryId("DS1");
         LocalDateTime monday = LocalDateTime.of(2026, 11, 23, 8, 0);
