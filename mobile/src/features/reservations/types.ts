@@ -30,3 +30,9 @@ export type LaundrySlot = {
 export type LaundryRoomsResponse = {
   rooms: Record<string, LaundrySlot[]>;
 };
+
+export type ReserveSlotPayload = {
+  date: string;
+  roomNumber: string;
+  slotNumber: number;
+};

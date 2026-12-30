@@ -4,22 +4,27 @@ import type { LaundryRoomsResponse } from "../types";
 import DayPicker from "./day-picker";
 import FloorPicker from "./floor-picker";
 import { useState } from "react";
+import SlotList from "./slot-list";
+import formatDate from "../utils/format-date";
 
 type Props = {
   rooms: LaundryRoomsResponse["rooms"];
   selectedDay: Date;
   onSelectDay: (day: Date) => void;
+  isPlaceholderData: boolean;
 };
 
 export default function ReservationsScreen({
   rooms,
   selectedDay,
   onSelectDay,
+  isPlaceholderData,
 }: Props) {
   const insets = useSafeAreaInsets();
   const roomNumbers = Object.keys(rooms).sort((a, b) => Number(a) - Number(b));
 
-  const [selectedFloor, setSelectedFloor] = useState(roomNumbers[0]);
+  const [pickedFloor, setSelectedFloor] = useState<string>();
+  const selectedFloor = pickedFloor ?? roomNumbers[0];
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top + 16 }]}>
@@ -29,6 +34,12 @@ export default function ReservationsScreen({
         roomNumbers={roomNumbers}
         selectedFloor={selectedFloor}
         setSelectedFloor={setSelectedFloor}
+      />
+      <SlotList
+        slots={rooms[selectedFloor] ?? []}
+        selectedFloor={selectedFloor}
+        date={formatDate(selectedDay)}
+        isPlaceholderData={isPlaceholderData}
       />
     </View>
   );
