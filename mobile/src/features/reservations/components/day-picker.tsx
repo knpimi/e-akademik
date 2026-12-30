@@ -25,7 +25,9 @@ export default function DayPicker({ selectedDay, onSelectDay }: Props) {
             hitSlop={HIT_SLOP}
             style={styles.dayCard}
           >
-            <Text style={[styles.dayLabel, isSelected && styles.selected]}>
+            <Text
+              style={[styles.dayLabel, isSelected && styles.dayLabelSelected]}
+            >
               {LABELS[day.getDay()]}
             </Text>
             <Text style={[styles.day, isSelected && styles.selected]}>
@@ -42,7 +44,10 @@ const styles = StyleSheet.create({
   dayRow: {
     flexDirection: "row",
     justifyContent: "space-between",
-    paddingVertical: 4,
+    paddingTop: 4,
+    paddingBottom: 16,
+    borderBottomWidth: 1.5,
+    borderBottomColor: "#E5E7EB",
   },
   dayCard: {
     alignItems: "center",
@@ -51,13 +56,17 @@ const styles = StyleSheet.create({
   },
   dayLabel: {
     fontSize: 14,
-    fontWeight: "600",
+    fontWeight: "400",
     color: "#6B7383",
   },
   day: {
     fontSize: 18,
     fontWeight: "600",
-    color: "black",
+    color: "#111827",
+  },
+  dayLabelSelected: {
+    color: "#445FA5",
+    fontWeight: "600",
   },
   selected: {
     color: "#445FA5",
