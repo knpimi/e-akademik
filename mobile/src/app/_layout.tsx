@@ -4,6 +4,8 @@ import { Stack } from "expo-router";
 import { AppQueryClientProvider } from "@/lib/query-client-provider";
 import { StyleSheet, View } from "react-native";
 import { KeyboardProvider } from "react-native-keyboard-controller";
+import LoadingScreen from "@/components/loading-screen";
+import { useEffect, useState } from "react";
 
 function RootStack() {
   const { token } = useSession();
@@ -43,12 +45,24 @@ function RootStack() {
 }
 
 export default function RootLayout() {
+  const { token } = useSession();
+  const [loading, setLoading] = useState(!token);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setLoading(false);
+    }, 1000);
+
+    return () => clearTimeout(timer);
+  }, []);
+
   return (
     <AppQueryClientProvider>
       <KeyboardProvider>
         <View style={styles.root}>
           <RootStack />
           <ToastHost />
+          {loading && <LoadingScreen />}
         </View>
       </KeyboardProvider>
     </AppQueryClientProvider>
