@@ -1,9 +1,5 @@
-import { View, Text } from "react-native";
+import ReservationsScreenWrapper from "@/features/reservations/components/reservations-screen-wrapper";
 
 export default function Reservations() {
-  return (
-    <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
-      <Text>Reservations</Text>
-    </View>
-  );
+  return <ReservationsScreenWrapper />;
 }
