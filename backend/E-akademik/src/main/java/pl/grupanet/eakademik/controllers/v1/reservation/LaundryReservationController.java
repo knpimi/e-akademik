@@ -157,7 +157,8 @@ class LaundryReservationController {
             summary = "Get laundry reservations for a single room (RESIDENT and STAFF)",
             description = "Returns slots for the given room and date in the authenticated user's dormitory. " +
                     "Residents see open slots, reserved slots (with only their own profile if they reserved it), " +
-                    "and their own accepted reservations; staff see all reservations."
+                    "and accepted reservations (with full details for their own, or without owner/staff details for others); " +
+                    "staff see all reservations."
     )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Room reservations retrieved"),
